@@ -1,6 +1,5 @@
 import { LoadingManager, TextureLoader } from 'three';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * A 1×1 opaque white PNG.
@@ -29,8 +28,7 @@ export class AssetLoader {
       ABSOLUTE_LOCAL_PATH.test(url) ? PLACEHOLDER_TEXTURE_URL : url
     );
 
-    this.fbx = new FBXLoader(this.manager);
-    this.hdr = new HDRLoader(this.manager);
+    this.gltf = new GLTFLoader(this.manager);
     this.texture = new TextureLoader(this.manager);
 
     this._onProgress = null;
@@ -70,17 +68,10 @@ export class AssetLoader {
     return new Promise((resolve) => this._settleWaiters.push(resolve));
   }
 
-  /** @returns {Promise<THREE.Group>} */
-  loadFBX(url) {
+  /** @returns {Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>} */
+  loadGLB(url) {
     return new Promise((resolve, reject) => {
-      this.fbx.load(
-        encodeURI(url),
-        resolve,
-        (event) => {
-          if (event.lengthComputable) this._onProgress?.(event.loaded / event.total, url);
-        },
-        reject
-      );
+      this.gltf.load(encodeURI(url), resolve, undefined, reject);
     });
   }
 
@@ -88,13 +79,6 @@ export class AssetLoader {
   loadTexture(url) {
     return new Promise((resolve, reject) => {
       this.texture.load(encodeURI(url), resolve, undefined, reject);
-    });
-  }
-
-  /** @returns {Promise<THREE.DataTexture>} */
-  loadHDR(url) {
-    return new Promise((resolve, reject) => {
-      this.hdr.load(encodeURI(url), resolve, undefined, reject);
     });
   }
 }

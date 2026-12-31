@@ -1,4 +1,5 @@
 import {
+  AnimationClip,
   AnimationMixer,
   Box3,
   Group,
@@ -16,23 +17,39 @@ import { LAYER } from '../core/Layers.js';
 import { disposeObject } from '../utils/dispose.js';
 import { SittingPose } from './SittingPose.js';
 
-const CHARACTER_URL = '/models/Standing Idle.fbx';
-/** Hand-authored albedo atlas replacing the FBX's unresolvable texture refs. */
+/**
+ * fal.ai (Meshy auto-rig + animation library) repackage of the character mesh
+ * with a full motion set — idle/walk/run/sprint/jump/runjump/fall/cast/sit —
+ * built offline by `scripts/motion-pack.mjs`.
+ */
+const MOTION_URL = '/models/caster-motion.glb';
+/** Hand-authored albedo atlas replacing the source mesh's unresolvable texture refs. */
 const CHARACTER_TEXTURE_URL = '/angtexture.png';
-/** Mixamo exports in centimetres. */
-const FBX_SCALE = 0.01;
+const GLB_SCALE = 1;
 /** Rigs vary; normalise to a believable human height so the world scale holds. */
 const TARGET_HEIGHT = 1.78;
 
+const UPPER_TRACK = /^mixamorig(?::)?(?:Spine2|Neck|Head(?:Top_End|Front_End)?|(?:Left|Right)(?:Shoulder|Arm|ForeArm|Hand(?:Thumb|Index|Middle|Ring|Pinky)?(?:[1-4])?))\./i;
+
+export function splitClip(clip, isUpper) {
+  const upperTracks = [];
+  const lowerTracks = [];
+  for (const track of clip.tracks) (isUpper(track.name, track) ? upperTracks : lowerTracks).push(track);
+  return {
+    upper: new AnimationClip(`${clip.name}_upper`, clip.duration, upperTracks, clip.blendMode),
+    lower: new AnimationClip(`${clip.name}_lower`, clip.duration, lowerTracks, clip.blendMode)
+  };
+}
+
+const isUpperTrack = (name) => UPPER_TRACK.test(name);
+
 /**
- * Loads the rigged FBX, normalises it for the scene and drives its animation.
+ * Loads the rigged model, normalises it for the scene and drives its animation.
  *
- * The character is intentionally stationary — it only ever idles. The class is
- * still built around a small action registry with cross-fading so additional
- * clips (a casting flourish, a reaction) can be dropped in without touching
- * anything else.
+ * The motion-pack GLB ships the same mesh auto-rigged by Meshy onto a
+ * Mixamo-convention skeleton, carrying eleven named clips.
  *
- * On top of the clip sits a second, procedural layer: `SittingPose` bakes a
+ * On top of the clips sits a second, procedural layer: `SittingPose` bakes a
  * cross-legged meditation pose straight onto the skeleton, and `settings.
  * character.pose` cross-fades the two. Because that layer runs *after* the
  * mixer each frame it needs no clip of its own.
@@ -68,11 +85,11 @@ export class CharacterController {
    * @param {import('../loaders/AssetLoader.js').AssetLoader} assets
    */
   async load(assets) {
-    const [fbx, albedo] = await Promise.all([
-      assets.loadFBX(CHARACTER_URL),
+    const [glb, albedo] = await Promise.all([
+      assets.loadGLB(MOTION_URL),
       assets.loadTexture(CHARACTER_TEXTURE_URL)
     ]);
-    // The FBX resolves before its textures do; material prep inspects them.
+    // The model resolves before its textures do; material prep inspects them.
     await assets.settled();
 
     // A small pixel-art atlas: keep the texels hard under magnification, but
@@ -89,40 +106,41 @@ export class CharacterController {
     albedo.needsUpdate = true;
     this.albedo = albedo;
 
-    fbx.scale.setScalar(FBX_SCALE);
-    fbx.updateMatrixWorld(true);
+    const model = glb.scene;
+    const baseScale = GLB_SCALE;
+    model.scale.setScalar(baseScale);
+    model.updateMatrixWorld(true);
 
-    const box = new Box3().setFromObject(fbx);
+    const box = new Box3().setFromObject(model);
     const size = new Vector3();
     const center = new Vector3();
     box.getSize(size);
 
     // Normalise the rig's height, then drop it onto y = 0 and centre it.
-    fbx.scale.setScalar(FBX_SCALE * (TARGET_HEIGHT / Math.max(0.001, size.y)));
-    fbx.updateMatrixWorld(true);
-    box.setFromObject(fbx);
+    model.scale.setScalar(baseScale * (TARGET_HEIGHT / Math.max(0.001, size.y)));
+    model.updateMatrixWorld(true);
+    box.setFromObject(model);
     box.getSize(size);
     box.getCenter(center);
     this.height = size.y;
-    fbx.position.x -= center.x;
-    fbx.position.z -= center.z;
-    fbx.position.y -= box.min.y;
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    model.position.y -= box.min.y;
 
-    this._prepareMaterials(fbx);
+    this._prepareMaterials(model);
 
-    this.tilt.add(fbx);
-    this.model = fbx;
+    this.tilt.add(model);
+    this.model = model;
     this.headPosition.set(0, size.y * 0.86, 0);
 
     // Bake the seated pose while the rig is still untouched by the mixer.
-    this.sitting = new SittingPose(fbx);
+    this.sitting = new SittingPose(model);
     if (this.sitting.valid) this.forwardAxis.copy(this.sitting.forward);
 
-    // The idle clip ships inside the same file.
-    this.mixer = new AnimationMixer(fbx);
-    const clips = fbx.animations ?? [];
+    this.mixer = new AnimationMixer(model);
+    const clips = glb.animations ?? [];
     if (clips.length === 0) {
-      console.warn('[CharacterController] no animation clips found in the FBX');
+      console.warn(`[CharacterController] no animation clips found in ${MOTION_URL}`);
     } else {
       clips.forEach((clip, index) => {
         const name = clip.name && clip.name !== 'mixamo.com' ? clip.name : index === 0 ? 'idle' : `clip_${index}`;
@@ -131,6 +149,23 @@ export class CharacterController {
         action.clampWhenFinished = false;
         this.actions.set(name, action);
       });
+      if (this.actions.has('cast')) {
+        const castClip = this.actions.get('cast').getClip();
+        const { upper } = splitClip(castClip, isUpperTrack);
+        const castUpper = this.mixer.clipAction(upper);
+        castUpper.setLoop(LoopRepeat, Infinity);
+        castUpper.clampWhenFinished = false;
+        this.actions.set('cast_upper', castUpper);
+      }
+      for (const name of ['walk', 'run', 'sprint']) {
+        const action = this.actions.get(name);
+        if (!action) continue;
+        const { lower } = splitClip(action.getClip(), isUpperTrack);
+        const lowerAction = this.mixer.clipAction(lower);
+        lowerAction.setLoop(LoopRepeat, Infinity);
+        lowerAction.clampWhenFinished = false;
+        this.actions.set(`${name}_lower`, lowerAction);
+      }
       this.play([...this.actions.keys()][0], 0);
     }
 
@@ -155,8 +190,8 @@ export class CharacterController {
         if (!material) return material;
         if (converted.has(material)) return converted.get(material);
 
-        // FBX gives us Phong/Lambert; move to Standard so IBL and CSM apply.
-        // The FBX references its own textures by absolute local path, so they
+        // Move imported materials to Standard so IBL and shadows apply.
+        // Source meshes can reference textures by absolute local paths, so they
         // never resolve — the authored atlas is substituted wholesale, with a
         // white base colour so the map's tones come through untinted.
         const standard = new MeshStandardMaterial({

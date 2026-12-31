@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-31T14:01:08.051Z",
+  "budgets": {
+    "bytes": 1000000,
+    "triangles": 150000
+  },
+  "worlds": {
+    "ember-basin": {
+      "source": "https://cdn.marble.worldlabs.ai/dcb32d97-f83e-4a1b-820d-c23064793ae0/f180c10a.glb",
+      "output": "/colliders/ember-basin.glb",
+      "originalBytes": 2776228,
+      "optimizedBytes": 865784,
+      "originalTriangles": 104983,
+      "triangles": 52489,
+      "vertices": 27481,
+      "simplifyRatio": 0.5,
+      "passes": {
+        "bytes": true,
+        "triangles": true
+      }
+    },
+    "jade-citadel": {
+      "source": "https://cdn.marble.worldlabs.ai/5016edb5-5a02-4a65-8f7b-6a97d3eb929d/e034878d.glb",
+      "output": "/colliders/jade-citadel.glb",
+      "originalBytes": 2297880,
+      "optimizedBytes": 730928,
+      "originalTriangles": 84564,
+      "triangles": 42270,
+      "vertices": 23804,
+      "simplifyRatio": 0.5,
+      "passes": {
+        "bytes": true,
+        "triangles": true
+      }
+    },
+    "sky-sanctuary": {
+      "source": "https://cdn.marble.worldlabs.ai/90474260-5fe4-44e4-9cdd-3836c57ea9b3/f7b4eeca.glb",
+      "output": "/colliders/sky-sanctuary.glb",
+      "originalBytes": 5161924,
+      "optimizedBytes": 849572,
+      "originalTriangles": 189849,
+      "triangles": 47454,
+      "vertices": 28181,
+      "simplifyRatio": 0.25,
+      "passes": {
+        "bytes": true,
+        "triangles": true
+      }
+    }
+  }
+}
