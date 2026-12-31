@@ -118,7 +118,10 @@
      window — narrow enough for the phone layout, wide-pointered enough to still
      be offered the camera. */
   .quiet-button { padding: 9px 9px; font-size: 9px; white-space: nowrap; }
-  .wordmark span { white-space: nowrap; }
+  /* The eyebrow is the first thing sacrificed on a phone: keeping it costs
+     enough width to push Workshop out of the header row. FYE itself remains
+     the home control. */
+  .wordmark span { display: none; }
   .stage-message { top: 22%; }
   .world-drawer { bottom: auto; top: 118px; left: 12px; max-width: min(196px, calc(100vw - 78px)); }.world-drawer__open { padding: 8px 10px; }.world-drawer__open strong { font-size: 17px; }.world-drawer__open small { font-size: 9px; }
   .movement-hint { bottom: 154px; width: 100%; justify-content: center; gap: 7px; font-size: 8px; }
@@ -262,7 +265,7 @@ kbd { display: inline-block; min-width: 15px; border: 1px solid rgb(246 241 232 
 
 /* The stage dock owns the bottom centre on a phone, so the button steps up out
    of its way rather than sitting on top of the ride control. */
-@media (max-width: 679px) { .help-button { right: 12px; bottom: auto; top: 76px; } }
+@media (max-width: 679px) { .help-button { right: 12px; bottom: auto; top: 88px; } }
 
 /* --- The loading screen ------------------------------------------------- */
 /* Moved here from `src/ui/styles.css`, which was deleted. It is the first thing

@@ -118,6 +118,7 @@ export class App {
         const point = new Vector3(x, 0, z);
         return this.worlds.groundAt(point, point) ? point.y : null;
       },
+      worldActive: () => this.worlds.active,
       // How much ground the line in front of the player needs on screen. A
       // portrait phone sees a fraction of what a laptop does across, so this
       // is the difference between a waystone the player can draw to and one

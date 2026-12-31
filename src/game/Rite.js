@@ -73,8 +73,21 @@ export class Rite {
     const lines = settings.rite.lines;
     this.layouts = generateRite(seed, lines, riteIndex);
     store.beginRite(seed, lines, settings.rite.attempts);
-    const origin = this.ctx.casterPosition?.() ?? { x: 0, z: 0 };
-    this.ward.setRite(lines, '#bfe8df', origin, (x, z) => this._snapToGround(x, z, origin.y ?? 0).y);
+    const origin = this.ctx.casterPosition?.() ?? { x: 0, y: 0, z: 0 };
+    const remote = Boolean(this.ctx.worldActive?.());
+    this.ward.setRite(
+      lines,
+      '#bfe8df',
+      origin,
+      (x, z) => this._snapToGround(x, z, origin.y ?? 0).y,
+      (x, z) => this._stonePlacement(x, z, origin, remote),
+      remote
+        // Remote terrain is authored, sloped, and occupied. Progress stones
+        // become a close, low ring on the same ground plane instead of huge
+        // monoliths cast across rooftops and terraces.
+        ? { radius: settings.rite.fieldRadius * 0.6, height: 1.75, girth: 0.42 }
+        : null
+    );
     this.ward.showWard(store.get().ward);
     this._failedAttempts = 0;
     this._timer = 0;
@@ -119,9 +132,47 @@ export class Rite {
   }
 
   /**
-   * Move a generated, origin-relative problem into the world at the caster's
-   * feet and snap every marker to the ground actually beneath it.
+   * Find a stone position on the same walkable terrace as the caster.
+   *
+   * Snapping each point of a wide ring independently is exactly what produced
+   * the old remote-world artifact: one stone landed on a roof, another on a
+   * lower street, and each was technically "on ground" while visually floating
+   * from the player's terrace. Pull candidates inward until their height agrees
+   * with the caster's; if none agrees, omit that stone rather than floating it.
    */
+  _stonePlacement(x, z, origin, remote) {
+    // Trust measured ground over the spawn transform. Catalogued spawn heights
+    // can lag or precede the locomotion ground snap by a metre or more; using
+    // the live character height here is what let one stone validate against a
+    // lower terrace the player was no longer standing on.
+    const measuredBase = this.ctx.groundAt?.(origin.x, origin.z);
+    const baseY = Number.isFinite(measuredBase) ? measuredBase : (origin.y ?? 0);
+    const tolerance = remote ? 0.75 : Infinity;
+    for (const scale of [1, 0.82, 0.64, 0.48, 0.34]) {
+      const nx = origin.x + (x - origin.x) * scale;
+      const nz = origin.z + (z - origin.z) * scale;
+      if (Math.hypot(nx - origin.x, nz - origin.z) < 1.2) continue;
+      const y = this.ctx.groundAt?.(nx, nz);
+      if (Number.isFinite(y) && Math.abs(y - baseY) <= tolerance) return { x: nx, z: nz, y };
+    }
+
+    if (!remote) return null;
+    // Last resort on constrained terrain: a close ring around the landing mark,
+    // still height-matched. This keeps progress readable without throwing a
+    // stone across a vertical drop merely because the angle was convenient.
+    const preferred = Math.atan2(z - origin.z, x - origin.x);
+    for (const radius of [2.6, 3.2, 3.8]) {
+      for (let step = 0; step < 12; step++) {
+        const angle = preferred + (step - 5.5) * (Math.PI / 18);
+        const nx = origin.x + Math.cos(angle) * radius;
+        const nz = origin.z + Math.sin(angle) * radius;
+        const y = this.ctx.groundAt?.(nx, nz);
+        if (Number.isFinite(y) && Math.abs(y - baseY) <= tolerance) return { x: nx, z: nz, y };
+      }
+    }
+    return null;
+  }
+
   _snapToGround(x, z, fallbackY = 0) {
     const direct = this.ctx.groundAt?.(x, z);
     if (Number.isFinite(direct)) return { x, z, y: direct };
@@ -140,19 +191,51 @@ export class Rite {
     return { x, z, y: fallbackY, ungrounded: true };
   }
 
+  /**
+   * Move a generated, origin-relative problem into the world at the caster's
+   * feet and snap every marker to the ground actually beneath it.
+   *
+   * In a remote world the whole candidate is rotated as one rigid layout and
+   * scored for terrace agreement. Rotating preserves spacing, hazard gaps and
+   * solvability; independently dragging individual stones onto whatever ground
+   * happens to be nearby does not.
+   */
   _placeLayout(layout) {
     const origin = this.ctx.casterPosition?.() ?? { x: 0, y: 0, z: 0 };
-    const place = (feature) => {
-      const x = origin.x + feature.x;
-      const z = origin.z + feature.z;
-      return { ...feature, ...this._snapToGround(x, z, origin.y ?? 0) };
-    };
-    return {
-      ...layout,
-      origin: { x: origin.x, z: origin.z },
-      waystones: layout.waystones.map(place),
-      hazards: layout.hazards.map(place)
-    };
+    const remote = Boolean(this.ctx.worldActive?.());
+    const baseGround = this.ctx.groundAt?.(origin.x, origin.z);
+    const baseY = Number.isFinite(baseGround) ? baseGround : (origin.y ?? 0);
+    const angles = remote ? Array.from({ length: 8 }, (_, i) => i * Math.PI / 4) : [0];
+
+    let best = null;
+    for (const angle of angles) {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      let score = 0;
+      const place = (feature) => {
+        const rx = feature.x * cos - feature.z * sin;
+        const rz = feature.x * sin + feature.z * cos;
+        const x = origin.x + rx;
+        const z = origin.z + rz;
+        const snapped = this._snapToGround(x, z, baseY);
+        const delta = Math.abs(snapped.y - baseY);
+        if (remote) {
+          if (snapped.ungrounded) score += 10;
+          if (delta > 1.2) score += 4;
+          score += Math.min(2, delta * 0.35);
+        }
+        return { ...feature, ...snapped };
+      };
+      const candidate = {
+        ...layout,
+        origin: { x: origin.x, z: origin.z },
+        waystones: layout.waystones.map(place),
+        hazards: layout.hazards.map(place)
+      };
+      if (!best || score < best.score) best = { candidate, score };
+      if (score === 0) break;
+    }
+    return best.candidate;
   }
 
   _present() {

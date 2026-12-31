@@ -159,7 +159,7 @@ class Marker {
 class Stone {
   constructor(seed) {
     this.material = new MeshStandardMaterial({
-      color: new Color('#2a3038'),
+      color: new Color('#46515d'),
       roughness: 0.82,
       metalness: 0.05,
       emissive: new Color('#000000'),
@@ -213,8 +213,8 @@ class Stone {
     // stage, so anything above about 0.4 blooms into a flat white lozenge with
     // no silhouette left — the stone stops reading as a stone. This is bright
     // enough to be unmistakable across the field and still keep its edges.
-    this.material.emissive.copy(this._accent).multiplyScalar(this.lit * 0.34);
-    this.material.color.setHex(0x2a3038).lerp(this._accent, this.lit * 0.22);
+    this.material.emissive.copy(this._accent).multiplyScalar(0.025 + this.lit * 0.34);
+    this.material.color.setHex(0x46515d).lerp(this._accent, this.lit * 0.22);
   }
 
   hide() {
@@ -257,13 +257,15 @@ export class Ward {
    * the Ward a progress bar made of rock: it fills completely on a clean run,
    * and a dark stone is one specific line the player knows they fluffed.
    */
-  setRite(lineCount, accent = '#bfe8df', origin = { x: 0, z: 0 }, groundAt = null) {
+  setRite(lineCount, accent = '#bfe8df', origin = { x: 0, z: 0 }, groundAt = null, placement = null, dimensions = null) {
     while (this.stones.length < lineCount) {
       const stone = new Stone(11 + this.stones.length * 7);
       this.group.add(stone.mesh);
       this.stones.push(stone);
     }
-    const radius = settings.rite.fieldRadius * 1.55;
+    const radius = dimensions?.radius ?? settings.rite.fieldRadius * 1.55;
+    const height = dimensions?.height ?? 2.8;
+    const girth = dimensions?.girth ?? 0.62;
     for (let i = 0; i < this.stones.length; i++) {
       if (i >= lineCount) {
         this.stones[i].hide();
@@ -275,7 +277,12 @@ export class Ward {
       // field be read past it.
       const x = origin.x + Math.cos(angle) * radius;
       const z = origin.z + Math.sin(angle) * radius;
-      this.stones[i].place(x, z, 2.8, 0.62, accent, groundAt?.(x, z) ?? 0);
+      const posed = placement?.(x, z, i) ?? { x, z, y: groundAt?.(x, z) ?? 0 };
+      if (!posed) {
+        this.stones[i].hide();
+        continue;
+      }
+      this.stones[i].place(posed.x, posed.z, height, girth, accent, posed.y ?? 0);
     }
   }
 
