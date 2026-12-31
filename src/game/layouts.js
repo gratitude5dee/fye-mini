@@ -260,6 +260,16 @@ function buildLayout(seed, riteIndex = 0) {
   const offset = Math.floor(next() * ELEMENTS.length);
   const elements = Array.from({ length: tier.elements }, (_, i) => ELEMENTS[(offset + i) % ELEMENTS.length]);
 
+  // Every typed hazard is answerable by at least one offered element. Types
+  // rotate through the offered deck instead of consuming more seed entropy:
+  // placement remains stable, while the tactical answer stays visible in the
+  // rules the line itself names.
+  const kindForElement = { fire: 'volatile', water: 'warded', earth: 'cracked', air: 'gale' };
+  for (let i = 0; i < hazards.length; i++) {
+    const answerer = elements[i % elements.length];
+    hazards[i].kind = kindForElement[answerer];
+  }
+
   return { seed: String(seed), waystones, hazards, elements, tier: riteIndex };
 }
 

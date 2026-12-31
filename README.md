@@ -106,6 +106,29 @@ world entry/exit, touch input, and hand fallback in a browser, review `THIRD_PAR
 `npm run deploy:prod`. Rollback is a redeploy of the last known-good production commit through the same command;
 merging alone never changes production.
 
+### World readiness operations
+
+Generated Marble colliders are provenance, not shipping assets. After a world job finishes:
+
+1. Run `node scripts/optimize-colliders.mjs`. This writes same-origin `public/colliders/<slug>.glb` files and
+   `world-readiness/collider-optimization.json`; each collider must be ≤1MB and ≤150k triangles.
+2. Run `node scripts/calibrate-worlds.mjs`. It raycasts those shipped meshes and writes measured spawn/ritual anchors
+   to `world-readiness/calibration.json`; zeroes are not accepted as calibration evidence.
+3. With the production build serving locally, run `npm run world:evidence` to capture visual evidence at
+   `world-readiness/visual/<slug>.jpg` and runtime telemetry at `world-readiness/performance/<slug>.json`
+   (the live debug probe is `?debug=1` or `app.telemetry.snapshot()`). For a physical-device performance claim,
+   run the same probe on that device/browser rather than treating a software rasterizer as representative.
+4. Run `npm run world:payload`, then `npm run world:validate`. Validation exits nonzero on collider, payload, spawn,
+   traversal, continuity, or rite-placement failures and writes `world-readiness/latest-report.json`.
+5. POST `calibration.json`'s per-world object to `/internal/worlds/<slug>/calibrate` with the operator bearer token,
+   then POST the full readiness report to `/internal/worlds/<slug>/publish`. Publication is rejected unless the
+   automated geometry gates and visual/performance evidence are present in the submitted report. Recalibrating a
+   ready world deliberately unpublishes it until the new evidence passes.
+
+Apply the readiness migration before using the stricter publish gate:
+`npx wrangler d1 migrations apply fye-world-catalog-prod --remote --config wrangler.prod.json` (use
+`fye-world-catalog-dev` and `d1.wrangler.jsonc` for dev).
+
 ## update.md
 
 `update.md` is the specification this product was built to, including what was tried and rejected, the verified

@@ -19,6 +19,10 @@ export class LazyWorldManager {
   get entry() { return this.impl?.entry ?? null; }
   get loading() { return Boolean(this.impl?.loading); }
 
+  splatCount() {
+    return this.impl?.splatCount?.() ?? 0;
+  }
+
   async _module() {
     this._loadModule ??= import('./WorldManager.js');
     return this._loadModule;

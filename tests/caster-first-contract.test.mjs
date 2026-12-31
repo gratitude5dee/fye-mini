@@ -111,7 +111,7 @@ test('help is reachable by button and by key, and lands in one place', async () 
   assert.match(help, /useDialog/);
 
   // And it documents the rules a player would otherwise have to lose to learn.
-  for (const rule of ['crosses a hazard unaided', 'Three attempts per line', 'leaves the ground', 'Camera frames and landmarks remain']) {
+  for (const rule of ['Hazard colour names its answer', 'any order', 'Three attempts per line', 'leaves the ground', 'Camera frames and landmarks remain']) {
     assert.ok(help.includes(rule), `help must explain: ${rule}`);
   }
 });

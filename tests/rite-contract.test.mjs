@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 import { generateLayout, generateRite, dailySeed, tierFor, findLayoutSolution } from '../src/game/layouts.js';
-import { resolveStroke, outcomeStrength } from '../src/game/resolveStroke.js';
+import { resolveStroke, outcomeStrength, hazardClearanceFor } from '../src/game/resolveStroke.js';
 import { settings } from '../src/config/settings.js';
 import * as store from '../src/state/riteStore.js';
 
@@ -86,6 +86,36 @@ test('fire crosses what earth cannot — the whole reason elements differ', () =
   assert.equal(flying.solved, true, 'an element that flies must clear it');
 });
 
+
+test('typed hazards give each element a distinct low answer and a costly wrong answer', () => {
+  const straight = line([0, -5], [0, 5]);
+  for (const [kind, type] of Object.entries(settings.rite.hazardTypes)) {
+    const layout = { ...LAYOUT, hazards: [{ x: 0, z: 0, radius: 1.25, kind }] };
+    const answer = type.answers;
+    const lowAnswer = resolveStroke(straight, straight.length, layout, () => 0, 1, () => answer);
+    assert.equal(lowAnswer.solved, true, `${answer} must answer its ${kind} hazard low`);
+
+    const wrong = answer === 'earth' ? 'fire' : 'earth';
+    const lowWrong = resolveStroke(straight, straight.length, layout, () => 0, 1, () => wrong);
+    assert.equal(lowWrong.solved, false, `${wrong} must not get ${kind}'s answer for free`);
+    assert.ok(hazardClearanceFor(layout.hazards[0], wrong) > 0, 'the wrong element needs lift or a detour');
+  }
+});
+
+test('generated typed hazards are always answerable by an offered element', () => {
+  const kindForElement = { fire: 'volatile', water: 'warded', earth: 'cracked', air: 'gale' };
+  for (let tier = 1; tier < 5; tier += 1) {
+    for (let seed = 0; seed < 120; seed += 1) {
+      const layout = generateLayout(`kind${tier}:${seed}`, tier);
+      for (const hazard of layout.hazards) {
+        assert.ok(hazard.kind, 'every generated hazard is typed');
+        assert.ok(layout.elements.some((element) => kindForElement[element] === hazard.kind),
+          `${hazard.kind} must be answerable by one of ${layout.elements.join(',')}`);
+      }
+    }
+  }
+});
+
 test('a lift only clears the hazard where it actually rose', () => {
   const straight = line([0, -5], [0, 5]);
   // High at the start, back on the ground by the time it reaches the hazard.
@@ -161,9 +191,10 @@ test('whether a line clears a hazard cannot depend on the clock', async () => {
   // Bounded at its own closing brace, not at the next definition — the doc
   // comment in between explains why the live altitude is wrong, and an
   // explanation of a rule must never be mistaken for a breach of it.
-  const judgeAt = rite.indexOf('  judge(points, count, cast) {');
-  const judge = rite.slice(judgeAt, rite.indexOf('\n  }', judgeAt));
-  assert.ok(judge.includes('resolveStroke'), 'the slice must be the real method body');
+  const judgeAt = rite.indexOf('  judge(points, count, cast, metrics = {}) {');
+  const judgeEnd = rite.indexOf('  /**\n   * How high the line flies', judgeAt);
+  const judge = rite.slice(judgeAt, judgeEnd);
+  assert.ok(judgeAt > 0 && judgeEnd > judgeAt && judge.includes('resolveStroke'), 'the slice must be the real method body');
   assert.doesNotMatch(judge, /flightFloor|pathHeight/);
 });
 

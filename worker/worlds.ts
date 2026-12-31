@@ -57,7 +57,10 @@ function catalogEntry(row: WorldRow) {
     thumbnailUrl: row.thumbnail_url,
     splat100kUrl: row.splat_100k_url,
     splat500kUrl: row.splat_500k_url ?? undefined,
-    colliderUrl: row.collider_url,
+    // Ship the optimized same-origin collider when the approved prior has one.
+    // The upstream Marble URL remains in D1 as provenance and as the input to
+    // scripts/optimize-colliders.mjs; players should not pay its multi-MB cost.
+    colliderUrl: priorFor(row.slug)?.optimizedColliderPath ?? row.collider_url,
     metricScaleFactor: row.metric_scale_factor,
     groundPlaneOffset: row.ground_plane_offset,
     colliderTransform: parseJson(row.collider_transform_json, {}),
@@ -185,19 +188,29 @@ async function calibrateWorld(request: Request, env: Env, slug: string) {
   if (!validCalibration(body)) return json({ error: 'Calibration values are out of range.' }, 400);
   const data = body as any;
   const result = await env.WORLD_CATALOG.prepare(`UPDATE worlds
-    SET collider_transform_json = ?, spawn_json = ?, ritual_anchor_json = ?, updated_at = ?
-    WHERE slug = ? AND status = 'calibrating'`)
+    SET collider_transform_json = ?, spawn_json = ?, ritual_anchor_json = ?, status = 'calibrating', active = 0, updated_at = ?
+    WHERE slug = ? AND status IN ('calibrating', 'ready')`)
     .bind(JSON.stringify(data.colliderTransform), JSON.stringify(data.spawn), JSON.stringify(data.ritualAnchor), now(), slug).run();
   return result.meta?.changes ? json({ slug, status: 'calibrating' }) : json({ error: 'World is not awaiting calibration.' }, 409);
 }
 
-async function publishWorld(env: Env, slug: string) {
+function validReadiness(value: any, slug: string) {
+  const world = value?.worlds?.[slug];
+  return Boolean(world?.automated && world?.operatorReady &&
+    world?.evidence?.visual && world?.evidence?.performance &&
+    world?.collider?.pass && world?.payload?.pass && world?.geometry?.pass && world?.traversal?.pass && world?.rites?.pass);
+}
+
+async function publishWorld(request: Request, env: Env, slug: string) {
   const prior = priorFor(slug);
   if (!prior || !env.WORLD_CATALOG) return json({ error: 'Unknown world.' }, 404);
-  const result = await env.WORLD_CATALOG.prepare(`UPDATE worlds SET status = 'ready', active = 1, updated_at = ?
+  let body: unknown;
+  try { body = await request.json(); } catch { return json({ error: 'Readiness evidence JSON is required.' }, 400); }
+  if (!validReadiness(body, slug)) return json({ error: 'World readiness evidence is missing or failing.' }, 409);
+  const result = await env.WORLD_CATALOG.prepare(`UPDATE worlds SET status = 'ready', active = 1, readiness_json = ?, updated_at = ?
     WHERE slug = ? AND status = 'calibrating' AND collider_transform_json IS NOT NULL
       AND spawn_json IS NOT NULL AND ritual_anchor_json IS NOT NULL`)
-    .bind(now(), slug).run();
+    .bind(JSON.stringify((body as any).worlds[slug]), now(), slug).run();
   return result.meta?.changes ? json({ slug, status: 'ready' }) : json({ error: 'World must be calibrated before publication.' }, 409);
 }
 
@@ -271,7 +284,7 @@ export async function handleWorldRequest(request: Request, env: Env): Promise<Re
   if (!match) return json({ error: 'Not found.' }, 404);
   const [, slug, action] = match;
   if (action === 'calibrate' && request.method === 'POST') return calibrateWorld(request, env, slug);
-  if (action === 'publish' && request.method === 'POST') return publishWorld(env, slug);
+  if (action === 'publish' && request.method === 'POST') return publishWorld(request, env, slug);
   return json({ error: 'Method not allowed.' }, 405);
 }
 

@@ -34,6 +34,10 @@ test('the World Labs operator is fixed-only and keeps secrets server-side', asyn
   assert.doesNotMatch(worker, /\/api\/worlds\/generate/);
   assert.match(worker, /status = 'calibrating'/);
   assert.match(worker, /World must be calibrated before publication/);
+  assert.match(worker, /validReadiness/);
+  assert.match(worker, /world\?\.payload\?\.pass/);
+  assert.match(worker, /readiness_json/);
+  assert.match(worker, /optimizedColliderPath/, 'ready worlds must ship optimized same-origin colliders');
 });
 
 test('public catalog output exposes only ready calibrated worlds', async () => {
@@ -45,6 +49,10 @@ test('public catalog output exposes only ready calibrated worlds', async () => {
   const migration = await source('../migrations/0001_world_catalog.sql');
   for (const table of ['world_jobs', 'worlds']) assert.match(migration, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
   assert.match(migration, /calibrating/);
+  const readinessMigration = await source('../migrations/0002_world_readiness.sql');
+  assert.match(readinessMigration, /ALTER TABLE worlds ADD COLUMN readiness_json/);
+  await access(new URL('../world-readiness/latest-report.json', import.meta.url));
+  await access(new URL('../world-readiness/payload-budget.json', import.meta.url));
 });
 
 test('world rendering applies Marble alignment and disposes the prior world', async () => {
@@ -62,6 +70,7 @@ test('world rendering applies Marble alignment and disposes the prior world', as
   assert.match(manager, /safeFloor/);
   assert.match(manager, /focalAdjustment: 1\.25/);
   assert.match(renderer, /antialias: false/);
+  assert.doesNotMatch(renderer, /preserveDrawingBuffer: true/);
   assert.match(renderer, /setWorldVisualMode/);
   assert.match(post, /camera\.layers\.enable\(LAYER\.COLLIDER\)/);
   assert.match(post, /setWorldVisualMode/);

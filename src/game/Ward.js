@@ -306,10 +306,11 @@ export class Ward {
 
     for (const hazard of layout.hazards) {
       if (slot >= this.markers.length) break;
+      const type = settings.rite.hazardTypes?.[hazard.kind];
       this.markers[slot++].place(hazard.x, hazard.z, hazard.radius, {
         // Hazards are filled and still. A region you must not enter should not
-        // pulse for attention; it should sit there being in the way.
-        fill: 1, color: '#7a4bd8', colorLit: '#ff5a4a', band: 0.2, pulse: 0, y: hazard.y ?? 0
+        // pulse for attention; its colour names which element answers it.
+        fill: 1, color: type?.color ?? '#7a4bd8', colorLit: '#ff5a4a', band: 0.2, pulse: 0, y: hazard.y ?? 0
       });
     }
   }

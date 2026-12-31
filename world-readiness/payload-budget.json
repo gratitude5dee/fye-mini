@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-31T15:52:24.023Z",
+  "budgets": {
+    "mobileIncrementalBytes": 5000000,
+    "desktopIncrementalBytes": 10000000
+  },
+  "worlds": {
+    "ember-basin": {
+      "splat100kBytes": 1452163,
+      "splat500kBytes": 7996604,
+      "colliderBytes": 865784,
+      "deferredWorldChunkGzipBytes": 882983,
+      "mobileIncrementalBytes": 3200930,
+      "desktopIncrementalBytes": 9745371,
+      "pass": true
+    },
+    "jade-citadel": {
+      "splat100kBytes": 1554796,
+      "splat500kBytes": 8075879,
+      "colliderBytes": 730928,
+      "deferredWorldChunkGzipBytes": 882983,
+      "mobileIncrementalBytes": 3168707,
+      "desktopIncrementalBytes": 9689790,
+      "pass": true
+    },
+    "sky-sanctuary": {
+      "splat100kBytes": 1507731,
+      "splat500kBytes": 8127264,
+      "colliderBytes": 849572,
+      "deferredWorldChunkGzipBytes": 882983,
+      "mobileIncrementalBytes": 3240286,
+      "desktopIncrementalBytes": 9859819,
+      "pass": true
+    }
+  }
+}

@@ -19,10 +19,10 @@ export class Renderer {
       antialias: false,
       powerPreference: 'high-performance',
       stencil: false,
-      alpha: false,
-      // Portrait capture happens on the actual impact frame. Keeping that
-      // frame available makes canvas.toBlob reliable across browsers.
-      preserveDrawingBuffer: true
+      alpha: false
+      // `preserveDrawingBuffer` stays at its false default. Nothing in the
+      // shipping flow captures the canvas after present, and keeping every
+      // frame copyable is a continuous mobile GPU cost.
     });
 
     this.maxPixelRatio = 1.75;

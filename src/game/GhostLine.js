@@ -6,7 +6,7 @@ import { saturate } from '../utils/math.js';
 /**
  * The whole tutorial, and it has no words.
  *
- * A faint line runs from the caster to the first waystone. The player draws
+ * A faint line runs from the caster to the nearest waystone. The player draws
  * along it, it brightens where their stroke is near and dims where it is not,
  * and once they succeed it never appears again. Their second line is already
  * entirely their own.
@@ -44,13 +44,20 @@ export class GhostLine {
   }
 
   /**
-   * Lay a suggestion from `from` to the first waystone of `layout`.
+   * Lay a suggestion from `from` to the nearest waystone of `layout`.
+   * Waystones are unordered; this is the nearest legal start, not step one of
+   * a sequence.
    *
    * Bowed rather than straight: a straight line reads as a diagram, and the
    * point is to suggest a drawn gesture.
    */
   show(from, layout) {
-    const target = layout?.waystones?.[0];
+    const target = layout?.waystones?.reduce((nearest, stone) => {
+      if (!nearest) return stone;
+      const nd = (stone.x - from.x) ** 2 + (stone.z - from.z) ** 2;
+      const bd = (nearest.x - from.x) ** 2 + (nearest.z - from.z) ** 2;
+      return nd < bd ? stone : nearest;
+    }, null);
     if (!target) return this.hide();
 
     const start = new Vector3(from.x, (from.y ?? 0) + settings.trail.height, from.z);

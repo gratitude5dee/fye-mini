@@ -21,10 +21,10 @@ import { useDialog } from './useDialog';
 type Props = { onClose: () => void; open: boolean };
 
 const ELEMENT_ROWS: Array<[string, string, string]> = [
-  ['Fire', '1', 'Flies. The only element that crosses a hazard unaided.'],
-  ['Water', '2', 'Rises with a deliberate lift, but slowly.'],
-  ['Stone', '3', 'Resists lift. Answer hazards by drawing around them.'],
-  ['Wind', '4', 'Answers lift quickest, and travels fastest.']
+  ['Fire', '1', 'Burns low through red volatile hazards; other hazards still demand lift or a detour.'],
+  ['Water', '2', 'Flows low through blue warded hazards; rises deliberately elsewhere.'],
+  ['Stone', '3', 'Anchors across ochre cracked hazards; almost never lifts, so route around the rest.'],
+  ['Wind', '4', 'Rides low through pale gale hazards and answers lift quickest elsewhere.']
 ];
 
 const KEY_ROWS: Array<[string, string]> = [
@@ -69,13 +69,14 @@ export function HelpSheet({ onClose, open }: Props) {
 
       <h3>The Rite</h3>
       <p className="sheet-copy">
-        Rings light on the ground. Draw one line that passes through every ring without touching a hazard — the
-        filled violet regions. There is no shape to copy: any line that does the job is right.
+        Rings light on the ground. Draw one continuous line that passes through every ring in any order without
+        touching a hazard. There is no shape to copy: any line that does the job is right.
       </p>
       <ul className="help-notes">
         <li>Three attempts per line. Each miss quietly widens the rings.</li>
         <li>A stone lights for every line you answer, and may honestly stay dark. The Rite ends either way.</li>
         <li>Rings are drawn at exactly the size they are measured at. What you see is the target.</li>
+        <li>Hazard colour names its answer: red volatile/fire, blue warded/water, ochre cracked/stone, pale gale/wind. Other elements must lift over it or go around.</li>
         <li>Today&rsquo;s Rite is the same for everyone who opens it.</li>
       </ul>
 

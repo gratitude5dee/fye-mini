@@ -189,6 +189,14 @@ export class PostProcessing {
     this.depthNeeded = Boolean(needed);
   }
 
+  /** Logical render passes active this frame, including composer passes. */
+  passCount() {
+    let count = this.depthNeeded ? 1 : 0;
+    if (this.distortionPass.enabled) count++;
+    for (const pass of this.composer.passes) if (pass.enabled) count++;
+    return count;
+  }
+
   render() {
     if (this.depthNeeded) this._renderDepth();
     if (this.distortionPass.enabled) this._renderDistortion();

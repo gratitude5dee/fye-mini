@@ -36,6 +36,7 @@ import { SigilCloud } from '../intro/SigilCloud.js';
 import { TO_ENGINE, TO_UI } from '../state/events.js';
 import { get as riteState, subscribe as onRite } from '../state/riteStore.js';
 import { QualityLadder } from './QualityLadder.js';
+import { Telemetry } from './Telemetry.js';
 import { CalmMode } from './CalmMode.js';
 
 /**
@@ -113,6 +114,7 @@ export class App {
       scene: this.scene, decals: this.decals, bursts: this.bursts,
       shake: this.shake, flash: this.flash, abilities: this.abilities,
       // The suggestion starts at the caster's feet, wherever they are.
+      onRiteOutcome: (message) => message && this.hud?.showToast(message, 2800),
       casterPosition: () => this.character?.position ?? this.stageAnchor,
       groundAt: (x, z) => {
         const point = new Vector3(x, 0, z);
@@ -164,9 +166,16 @@ export class App {
     this.worlds = new LazyWorldManager({ renderer: this.renderer, scene: this.scene });
     // A Marble collider becomes the ray target when a world is active.  The
     // local stage intentionally retains its existing planar path behaviour.
-    this.pathDrawer.setProjector((ray, out) => this.worlds.projectRay(ray, out));
+    this.pathDrawer.setProjector((ray, out) => {
+      // Local play intentionally uses the ritual plane fallback. Once a remote
+      // collider owns the ground, however, a miss must stay a miss: falling
+      // through to y=0 would let players draw across holes and roofless sky.
+      if (!this.worlds.active) return undefined;
+      return this.worlds.projectRay(ray, out);
+    });
 
     this.post = new PostProcessing(this.renderer, this.scene, this.camera);
+    this.telemetry = new Telemetry({ gl: this.renderer.gl, post: this.post, worlds: this.worlds, quality: this.quality });
     this.loading = new LoadingScreen();
     this.hud = new HUD(document.getElementById('hud'));
     this.editor = new Editor({
@@ -233,6 +242,12 @@ export class App {
     this.input.on('element', (index) => this.selectElement(ELEMENTS[index]));
     this.input.on('action', (action) => this._handleAction(action));
 
+    this.pathDrawer.on('reject', () => {
+      this.rig.setDrawingActive(false);
+      this.caster?.setGesture('recovery', { element: this.abilities.selected });
+      this.hud.showToast('No ground under that point. Draw across the stage.', 2800);
+    });
+
     this.pathDrawer.on('cancel', () => {
       // `cancel` has had no listener since the drawer was written, so a stroke
       // under `minPathLength` simply disappeared with no acknowledgement at all.
@@ -257,7 +272,7 @@ export class App {
       // The abilities that actually flew are the ones asked how high they flew,
       // so a fire cast clears a hazard an earth cast cannot — no assumption
       // about the element, just its real altitude along the line.
-      const strength = this.rite.judge(points, count, cast);
+      const strength = this.rite.judge(points, count, cast, { length });
       // `intensity` has always been accepted here and never passed. A clean
       // solve makes the caster commit; a scrape makes them hesitate, and the
       // player reads the answer off the body before anything else resolves.
@@ -747,6 +762,7 @@ export class App {
     );
     this.post.sync(this.elapsed, this.flash);
     this.post.render();
+    this.telemetry.frame(wallRaw);
     // After the composer, straight to the frame buffer: during the opening the
     // grade is at zero gain, and anything inside it is multiplied to black —
     // including the thing that is supposed to be the only light in the room.
@@ -774,6 +790,7 @@ export class App {
     this.ground.dispose();
     this.dust.dispose();
     this.sigil.dispose();
+    this.telemetry.dispose();
     this.post.dispose();
     this.environment.dispose();
     this.hud.dispose();

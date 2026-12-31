@@ -1,0 +1,33 @@
+{
+  "capturedAt": "2026-12-31T14:25:16.739Z",
+  "slug": "ember-basin",
+  "telemetry": {
+    "frameMs": {
+      "median": 474,
+      "p95": 2493.60009765625,
+      "samples": 24
+    },
+    "drawCalls": 31,
+    "triangles": 959011,
+    "points": 2600,
+    "lines": 0,
+    "textures": 29,
+    "geometries": 18,
+    "programs": 43,
+    "passes": 4,
+    "splats": 448839,
+    "qualityTier": "high",
+    "pixelRatio": 1,
+    "preserveDrawingBuffer": false
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+  "hardwareConcurrency": 8,
+  "deviceMemory": 32,
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "devicePixelRatio": 1
+  },
+  "note": "Captured in the operator browser named by renderer/userAgent. Software rasterizer results are lower-bound compatibility evidence, not a substitute for physical-device timing."
+}

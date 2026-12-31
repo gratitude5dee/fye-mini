@@ -1,10 +1,12 @@
-import { Box3, Group, Raycaster, Vector3 } from 'three';
+import { Box3, Group, Matrix3, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
 import { LAYER, setLayerRecursive } from '../core/Layers.js';
 import { disposeObject } from '../utils/dispose.js';
 
 const _down = new Vector3(0, -1, 0);
+const _normalMatrix = new Matrix3();
+const _faceNormal = new Vector3();
 const _origin = new Vector3();
 const _delta = new Vector3();
 
@@ -47,6 +49,11 @@ export class WorldManager {
   }
 
   get active() { return Boolean(this.entry); }
+
+  /** Source splats in the loaded Marble scene; zero on the local stage. */
+  splatCount() {
+    return this.splat?.numSplats ?? 0;
+  }
 
   /**
    * Scale the dominant remote-world cost with the measured quality tier.
@@ -207,6 +214,17 @@ export class WorldManager {
     this.raycaster.ray.copy(ray);
     const hit = this.raycaster.intersectObject(this.collider, true)[0];
     if (!hit) return null;
+    // The collision mesh is a shell around the whole diorama, not only the
+    // walkable court. Without this, a ray through open sky still "projects"
+    // when it reaches a distant wall or the underside of the horizon shell,
+    // making input rejection unreachable. Casts need ground-like surfaces;
+    // walls and ceilings are a miss even though they are valid collision.
+    if (hit.face) {
+      _faceNormal.copy(hit.face.normal)
+        .applyMatrix3(_normalMatrix.getNormalMatrix(hit.object.matrixWorld))
+        .normalize();
+      if (_faceNormal.y < 0.35) return null;
+    }
     out.copy(hit.point);
     return out;
   }

@@ -13,6 +13,9 @@
 /world-priors/*
   Cache-Control: public, max-age=604800
 
+/colliders/*
+  Cache-Control: public, max-age=86400
+
 /*.png
   Cache-Control: public, max-age=86400
 

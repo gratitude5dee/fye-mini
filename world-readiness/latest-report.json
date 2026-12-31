@@ -1,0 +1,254 @@
+{
+  "generatedAt": "2026-12-31T15:52:24.451Z",
+  "catalog": "https://avatar.wzrd.tech/api/worlds",
+  "worlds": {
+    "ember-basin": {
+      "automated": true,
+      "operatorReady": true,
+      "collider": {
+        "bytes": 865784,
+        "triangles": 52489,
+        "pass": true
+      },
+      "payload": {
+        "splat100kBytes": 1452163,
+        "splat500kBytes": 7996604,
+        "colliderBytes": 865784,
+        "deferredWorldChunkGzipBytes": 882983,
+        "mobileIncrementalBytes": 3200930,
+        "desktopIncrementalBytes": 9745371,
+        "pass": true
+      },
+      "calibration": {
+        "colliderTransform": {
+          "x": 0,
+          "y": -0.861,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "scale": 1
+        },
+        "spawn": {
+          "x": 0,
+          "y": -0.173,
+          "z": -0.5,
+          "yaw": 0
+        },
+        "ritualAnchor": {
+          "x": 0,
+          "y": -0.173,
+          "z": -0.5,
+          "radius": 9
+        },
+        "evidence": {
+          "coverage": 1,
+          "continuity": 1,
+          "meanStep": 0.2707,
+          "score": 0.9753
+        }
+      },
+      "geometry": {
+        "pass": true,
+        "spawnGround": -0.173,
+        "anchorGround": -0.173,
+        "circle": {
+          "coverage": 1,
+          "continuity": 1,
+          "meanStep": 0.2707
+        }
+      },
+      "traversal": {
+        "pass": true,
+        "clearDirections": 8
+      },
+      "rites": {
+        "lines": [
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          }
+        ],
+        "pass": true
+      },
+      "evidence": {
+        "visual": true,
+        "performance": true
+      }
+    },
+    "jade-citadel": {
+      "automated": true,
+      "operatorReady": true,
+      "collider": {
+        "bytes": 730928,
+        "triangles": 42270,
+        "pass": true
+      },
+      "payload": {
+        "splat100kBytes": 1554796,
+        "splat500kBytes": 8075879,
+        "colliderBytes": 730928,
+        "deferredWorldChunkGzipBytes": 882983,
+        "mobileIncrementalBytes": 3168707,
+        "desktopIncrementalBytes": 9689790,
+        "pass": true
+      },
+      "calibration": {
+        "colliderTransform": {
+          "x": 0,
+          "y": -0.974,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "scale": 1
+        },
+        "spawn": {
+          "x": -0.75,
+          "y": -0.587,
+          "z": 0.25,
+          "yaw": 0
+        },
+        "ritualAnchor": {
+          "x": -0.75,
+          "y": -0.587,
+          "z": 0.25,
+          "radius": 9
+        },
+        "evidence": {
+          "coverage": 1,
+          "continuity": 0.9936,
+          "meanStep": 0.3119,
+          "score": 0.9655
+        }
+      },
+      "geometry": {
+        "pass": true,
+        "spawnGround": -0.587,
+        "anchorGround": -0.587,
+        "circle": {
+          "coverage": 1,
+          "continuity": 0.9936,
+          "meanStep": 0.3119
+        }
+      },
+      "traversal": {
+        "pass": true,
+        "clearDirections": 7
+      },
+      "rites": {
+        "lines": [
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          }
+        ],
+        "pass": true
+      },
+      "evidence": {
+        "visual": true,
+        "performance": true
+      }
+    },
+    "sky-sanctuary": {
+      "automated": true,
+      "operatorReady": true,
+      "collider": {
+        "bytes": 849572,
+        "triangles": 47454,
+        "pass": true
+      },
+      "payload": {
+        "splat100kBytes": 1507731,
+        "splat500kBytes": 8127264,
+        "colliderBytes": 849572,
+        "deferredWorldChunkGzipBytes": 882983,
+        "mobileIncrementalBytes": 3240286,
+        "desktopIncrementalBytes": 9859819,
+        "pass": true
+      },
+      "calibration": {
+        "colliderTransform": {
+          "x": 0,
+          "y": -0.973,
+          "z": 0,
+          "rx": 0,
+          "ry": 0,
+          "rz": 0,
+          "scale": 1
+        },
+        "spawn": {
+          "x": 2.25,
+          "y": -0.537,
+          "z": -1,
+          "yaw": 0
+        },
+        "ritualAnchor": {
+          "x": 2.25,
+          "y": -0.537,
+          "z": -1,
+          "radius": 9
+        },
+        "evidence": {
+          "coverage": 1,
+          "continuity": 0.9957,
+          "meanStep": 0.2445,
+          "score": 0.9625
+        }
+      },
+      "geometry": {
+        "pass": true,
+        "spawnGround": -0.537,
+        "anchorGround": -0.537,
+        "circle": {
+          "coverage": 1,
+          "continuity": 0.9957,
+          "meanStep": 0.2445
+        }
+      },
+      "traversal": {
+        "pass": true,
+        "clearDirections": 8
+      },
+      "rites": {
+        "lines": [
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          },
+          {
+            "pass": true,
+            "bestSevere": 0
+          }
+        ],
+        "pass": true
+      },
+      "evidence": {
+        "visual": true,
+        "performance": true
+      }
+    }
+  },
+  "automatedPass": true,
+  "operatorReady": true
+}
