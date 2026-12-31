@@ -1,5 +1,6 @@
 import { Vector2 } from 'three';
 import { EventEmitter } from '../utils/EventEmitter.js';
+import { settings } from '../config/settings.js';
 
 /**
  * Normalises pointer + keyboard input into a small event vocabulary.
@@ -39,6 +40,12 @@ export class InputManager extends EventEmitter {
      */
     this.elementIndex = -1;
 
+    /** Lift supplied by a second touch while the first keeps drawing, 0..1. */
+    this.pointerLift = 0;
+    this._drawPointerId = -1;
+    this._liftPointerId = -1;
+    this._liftStartY = 0;
+
     this._bind();
   }
 
@@ -65,22 +72,51 @@ export class InputManager extends EventEmitter {
     if (event.button !== 0) return; // left button draws; right orbits
     if (event.target !== this.dom) return; // started on UI
 
+    // A second touch is the lift hand: keep the first finger on the ground line
+    // and slide the second upward to raise the cast, mirroring the tracked hand.
+    if (this.isDrawing) {
+      if (event.pointerType === 'touch' && this._liftPointerId === -1) {
+        this._liftPointerId = event.pointerId;
+        this._liftStartY = event.clientY;
+        this._updateLiftPointer(event);
+      }
+      return;
+    }
+
     this._updatePointer(event);
     this.lastPointerType = event.pointerType === 'touch' ? 'touch' : 'mouse';
     this.isDrawing = true;
+    this._drawPointerId = event.pointerId;
     this.dom.setPointerCapture?.(event.pointerId);
     this.emit('draw:start', this.pointer);
   };
 
+  _updateLiftPointer(event) {
+    const travel = Math.max(120, window.innerHeight * 0.32);
+    const amount = Math.min(1, Math.max(0, (this._liftStartY - event.clientY) / travel));
+    this.pointerLift = amount * settings.input.liftMax;
+  }
+
   _onPointerMove = (event) => {
+    if (event.pointerId === this._liftPointerId) {
+      this._updateLiftPointer(event);
+      return;
+    }
+    if (this.isDrawing && event.pointerId !== this._drawPointerId) return;
     this._updatePointer(event);
     if (this.isDrawing) this.emit('draw:move', this.pointer);
   };
 
   _onPointerUp = (event) => {
-    if (!this.isDrawing) return;
+    if (event.pointerId === this._liftPointerId) {
+      this._liftPointerId = -1;
+      return;
+    }
+    if (!this.isDrawing || event.pointerId !== this._drawPointerId) return;
     this._updatePointer(event);
     this.isDrawing = false;
+    this._drawPointerId = -1;
+    this.pointerLift = 0;
     this.dom.releasePointerCapture?.(event.pointerId);
     this.emit('draw:end', this.pointer);
   };
@@ -181,6 +217,7 @@ export class InputManager extends EventEmitter {
 
   _onBlur = () => {
     this.keys.clear();
+    this.pointerLift = 0;
     this.clearAxis();
   };
 

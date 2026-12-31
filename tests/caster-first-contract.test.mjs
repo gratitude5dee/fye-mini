@@ -4,7 +4,7 @@ import { access, readFile } from 'node:fs/promises';
 
 const text = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('the local stage loads a bundled caster, HDR, and all five performance phases', async () => {
+test('the local stage loads a bundled caster, procedural sky, and all five performance phases', async () => {
   const [app, performance, character, plugin] = await Promise.all([
     text('../src/core/App.js'), text('../src/animation/CasterPerformance.js'), text('../src/animation/CharacterController.js'), text('../build/sites-vite-plugin.js')
   ]);
@@ -13,8 +13,10 @@ test('the local stage loads a bundled caster, HDR, and all five performance phas
   assert.match(app, /CharacterController/);
   assert.match(app, /WalkController/);
   assert.match(app, /CasterPerformance/);
-  assert.match(character, /Standing Idle\.fbx/);
-  assert.match(app, /spruit_sunrise\.hdr/);
+  assert.doesNotMatch(character, /Standing Idle\.fbx/);
+  assert.match(character, /caster-motion\.glb/);
+  assert.match(app, /loadProceduralEnvironment/);
+  assert.doesNotMatch(app, /spruit_sunrise\.hdr/);
   assert.match(app, /this\.character\.update\(dt\)/);
   assert.match(app, /this\.walk\?\.update\(dt\)/);
   for (const gesture of ['idle', 'gather', 'aim', 'release', 'recovery']) assert.match(performance, new RegExp(`'${gesture}'`));
@@ -109,7 +111,7 @@ test('help is reachable by button and by key, and lands in one place', async () 
   assert.match(help, /useDialog/);
 
   // And it documents the rules a player would otherwise have to lose to learn.
-  for (const rule of ['crosses a hazard on its own', 'Three attempts per line', 'leaves the ground', 'Camera frames and landmarks remain']) {
+  for (const rule of ['crosses a hazard unaided', 'Three attempts per line', 'leaves the ground', 'Camera frames and landmarks remain']) {
     assert.ok(help.includes(rule), `help must explain: ${rule}`);
   }
 });

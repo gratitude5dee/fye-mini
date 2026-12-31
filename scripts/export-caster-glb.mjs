@@ -29,7 +29,7 @@ const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
 const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const fbxPath = path.join(root, 'public', 'models', 'Standing Idle.fbx');
+const fbxPath = path.join(root, 'asset-sources', 'Standing Idle.fbx');
 const outPath = path.join(root, 'public', 'models', 'caster-mesh.glb');
 
 const data = await readFile(fbxPath);

@@ -121,9 +121,17 @@ export class IntroDirector {
     this._progress = 1;
   }
 
-  /** Collapse what is left. Never a cut, and never a different ending. */
+  /**
+   * Hand control back immediately.
+   *
+   * Skip is input, not choreography: on a slow device even the short skipped
+   * beats can stretch into seconds because they are advanced by rendered
+   * frames. Finish synchronously so the tap is honoured before the next frame.
+   */
   skip() {
-    if (!this.finished) this.skipped = true;
+    if (this.finished) return;
+    this.skipped = true;
+    this._finish();
   }
 
   update(dt) {
@@ -138,7 +146,11 @@ export class IntroDirector {
       this.ctx.sigil?.set(this._assembled, Math.min(1, this._elapsed * 2.4));
       // Hold on the gate rather than on a clock: the stage is not allowed to
       // claim it is opening before it can be played.
-      if (this._elapsed >= this._duration('dark') && this._ready) this._advance('sigil');
+      const duration = this._duration('dark');
+      if (this._elapsed >= duration && this._ready) {
+        this._advance('sigil', this._elapsed - duration);
+        this.update(0);
+      }
       return;
     }
 
@@ -150,7 +162,10 @@ export class IntroDirector {
       // place the shape is fully legible.
       this._assembled += (1 - this._assembled) * Math.min(1, dt * 6);
       this.ctx.sigil?.set(this._assembled, 1);
-      if (t >= 1) this._advance('reveal');
+      if (t >= 1) {
+        this._advance('reveal', this._elapsed - duration);
+        this.update(0);
+      }
       return;
     }
 
@@ -166,7 +181,10 @@ export class IntroDirector {
       if (this._wantsCameraMove) {
         this._write('camera', 'distance', MathUtils.lerp(OPENING_DISTANCE, this._restore.distance, eased));
       }
-      if (t >= 1) this._advance('title');
+      if (t >= 1) {
+        this._advance('title', this._elapsed - duration);
+        this.update(0);
+      }
       return;
     }
 
@@ -175,7 +193,10 @@ export class IntroDirector {
       // real FYE title, which is sharp, selectable by assistive tech, and
       // never subject to image-model typography drift.
       this.ctx.sigil?.set(0, 0);
-      if (t >= 1) this._advance('settle');
+      if (t >= 1) {
+        this._advance('settle', this._elapsed - duration);
+        this.update(0);
+      }
       return;
     }
 
@@ -185,9 +206,9 @@ export class IntroDirector {
     }
   }
 
-  _advance(beat) {
+  _advance(beat, elapsed = 0) {
     this.beat = beat;
-    this._elapsed = 0;
+    this._elapsed = elapsed;
     this._publish();
   }
 

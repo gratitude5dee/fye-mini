@@ -97,6 +97,14 @@ export class CameraRig {
     domElement.addEventListener('wheel', this._onWheel, { passive: false });
   }
 
+  /**
+   * While a touch stroke is live, reserve the second finger for lift instead of
+   * pinch/orbit. Restored as soon as the stroke ends.
+   */
+  setDrawingActive(active) {
+    this.controls.touches.TWO = active ? null : TOUCH.DOLLY_ROTATE;
+  }
+
   /** Wheel zoom. Multiplicative, so each notch feels the same at any distance. */
   _onWheel(event) {
     event.preventDefault();

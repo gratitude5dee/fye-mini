@@ -163,15 +163,25 @@ test('whether a line clears a hazard cannot depend on the clock', async () => {
   assert.doesNotMatch(judge, /flightFloor|pathHeight/);
 });
 
-test('exactly one element crosses a hazard unaided, and a raised hand crosses with any', () => {
-  const { flightFloor, hazardClearance } = settings.rite;
+test('elements have distinct hazard answers: fire flies, water and wind lift, earth routes around', () => {
+  const { flightFloor, hazardClearance, liftResponse } = settings.rite;
   const unaided = Object.entries(flightFloor).filter(([, h]) => h >= hazardClearance).map(([e]) => e);
   assert.deepEqual(unaided, ['fire'], 'fire flies; the rest are the reason the lift axis exists');
+  assert.ok(liftResponse.air > liftResponse.water, 'wind answers lift faster than water');
+  assert.ok(liftResponse.water > liftResponse.earth, 'water rises more readily than earth');
+  assert.ok(liftResponse.earth < liftResponse.fire, 'earth is the resistant ground element');
 
-  const LIFT = 2.4; // what a fully raised hand supplies
-  for (const [element, floor] of Object.entries(flightFloor)) {
-    assert.ok(floor + LIFT >= hazardClearance, `${element} must be able to cross with a raised hand`);
+  const LIFT = settings.input.liftMax; // what a fully raised hand supplies
+  for (const element of ['water', 'air']) {
+    assert.ok(
+      flightFloor[element] + LIFT * liftResponse[element] >= hazardClearance,
+      `${element} must be able to cross with a deliberate full lift`
+    );
   }
+  assert.ok(
+    flightFloor.earth + LIFT * liftResponse.earth < hazardClearance,
+    'earth must keep its distinct answer: go around'
+  );
 });
 
 test('every layout the seed can produce fits on the screen it is drawn on', () => {
@@ -221,7 +231,7 @@ test('the Rite asks for the line in front of the player, not the worst line ther
   // Framing every viewport for the widest layout the generator can produce
   // would leave a phone pushed back far enough that the caster is fifty pixels
   // tall — in free play, where there is nothing wide to look at.
-  assert.match(rite, /this\.ctx\.frameGround\?\.\(Rite\.extentOf\(layout\)\)/);
+  assert.match(rite, /this\.ctx\.frameGround\?\.\(Rite\.extentOf\(layout, layout\.origin\)\)/);
   assert.match(rite, /this\.ctx\.frameGround\?\.\(0\)/, 'and hands the framing back when set aside');
   assert.match(rig, /requireGroundSpan\(metres\) \{/);
   // The extent must include the rings, not just the centres: a waystone framed

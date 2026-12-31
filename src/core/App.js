@@ -25,7 +25,7 @@ import { WalkController } from '../animation/WalkController.js';
 import { CasterPerformance } from '../animation/CasterPerformance.js';
 import { LocomotionController } from '../animation/LocomotionController.js';
 import { MotionDirector } from '../animation/MotionDirector.js';
-import { WorldManager } from '../world/WorldManager.js';
+import { LazyWorldManager } from '../world/LazyWorldManager.js';
 import { HUD, LoadingScreen } from '../ui/HUD.js';
 import { Editor } from '../ui/Editor.js';
 import { settings, ELEMENTS } from '../config/settings.js';
@@ -46,6 +46,9 @@ import { CalmMode } from './CalmMode.js';
  * through the cloud rather than a second element: one flat colour reads as a
  * swatch, and the minority hue is what makes it read as a swarm.
  */
+const SIMULATION_STEP = 1 / 30;
+const MAX_SIMULATION_FRAME = 0.25;
+
 const SIGIL = {
   fire: { glyph: '\u2726', cool: '#ff6a3c', warm: '#ffd8a8' },
   water: { glyph: '\u25d2', cool: '#3fb8c9', warm: '#bfe8df' },
@@ -64,6 +67,7 @@ export class App {
     this._raf = 0;
     this.rideNextStroke = false;
     this._shadowClock = 0;
+    this._depthEffectsUntil = 0;
     this.worldLoading = false;
 
     this.renderer = new Renderer(canvas);
@@ -110,11 +114,21 @@ export class App {
       shake: this.shake, flash: this.flash, abilities: this.abilities,
       // The suggestion starts at the caster's feet, wherever they are.
       casterPosition: () => this.character?.position ?? this.stageAnchor,
+      groundAt: (x, z) => {
+        const point = new Vector3(x, 0, z);
+        this.worlds.groundAt(point, point);
+        return point.y;
+      },
       // How much ground the line in front of the player needs on screen. A
       // portrait phone sees a fraction of what a laptop does across, so this
       // is the difference between a waystone the player can draw to and one
       // they have to orbit to find.
-      frameGround: (metres) => this.rig.requireGroundSpan(metres)
+      frameGround: (metres) => this.rig.requireGroundSpan(metres),
+      onOfferedElements: (elements) => {
+        if (elements.length > 0 && !elements.includes(this.abilities.selected)) {
+          this.selectElement(elements[0], { announce: false });
+        }
+      }
     });
 
     this.character = new CharacterController(this.environment);
@@ -124,7 +138,11 @@ export class App {
 
     // Watches measured frame time and steps the stage down when it has to.
     // Constructed before the tracker, which reads its cadence every frame.
-    this.quality = new QualityLadder({ renderer: this.renderer, environment: this.environment });
+    this.quality = new QualityLadder({
+      renderer: this.renderer,
+      environment: this.environment,
+      onTier: (tier) => this.worlds?.setQualityTier(tier)
+    });
     // One switch the player owns, distinct from the ladder the machine owns.
     this.calm = new CalmMode();
 
@@ -143,7 +161,7 @@ export class App {
     });
     this.pathDrawer = new PathDrawer(this.camera);
     this.scene.add(this.pathDrawer.object3D);
-    this.worlds = new WorldManager({ renderer: this.renderer, scene: this.scene });
+    this.worlds = new LazyWorldManager({ renderer: this.renderer, scene: this.scene });
     // A Marble collider becomes the ray target when a world is active.  The
     // local stage intentionally retains its existing planar path behaviour.
     this.pathDrawer.setProjector((ray, out) => this.worlds.projectRay(ray, out));
@@ -192,6 +210,7 @@ export class App {
     });
 
     this.input.on('draw:start', (pointer) => {
+      this.rig.setDrawingActive(true);
       this.caster?.setGesture('gather', { element: this.abilities.selected });
       // A new stroke starts from the selected element, whatever the off hand or
       // a held digit did during the last one.
@@ -207,6 +226,7 @@ export class App {
       if (head) this.rite.trackPointer(head.x, head.z);
     });
     this.input.on('draw:end', () => {
+      this.rig.setDrawingActive(false);
       this.caster?.setGesture('recovery', { element: this.abilities.selected });
       this.pathDrawer.end();
     });
@@ -247,6 +267,7 @@ export class App {
         element: cast[cast.length - 1]?.element ?? this.abilities.selected,
         intensity: .35 + strength * 1.25
       });
+      this._noteDepthEffects();
       this._recordCast(length);
     });
 
@@ -299,9 +320,21 @@ export class App {
    * everywhere downstream.
    */
   _carryChannels() {
-    this.pathDrawer.setLift(this.input.lift);
+    // Hand tracking, a second touch, and Shift all write the same continuous
+    // axis. The strongest live one wins; none is privileged by its hardware.
+    const keyboardLift = this.input.keys.has('ShiftLeft') || this.input.keys.has('ShiftRight') ? settings.input.liftMax * 0.58 : 0;
+    this.pathDrawer.setLift(Math.max(this.input.lift, this.input.pointerLift, keyboardLift));
+
     const held = this.input.elementIndex;
-    this.pathDrawer.setElementIndex(held >= 0 ? held : ELEMENTS.indexOf(this.abilities.selected));
+    const heldElement = held >= 0 ? ELEMENTS[held] : null;
+    let element = heldElement ?? this.abilities.selected;
+    if (!this.rite.usesElement(element)) {
+      const offered = this.rite.offeredElements();
+      element = this.rite.usesElement(this.abilities.selected)
+        ? this.abilities.selected
+        : offered[0] ?? element;
+    }
+    this.pathDrawer.setElementIndex(Math.max(0, ELEMENTS.indexOf(element)));
   }
 
   /**
@@ -469,6 +502,12 @@ export class App {
     }
   }
 
+  _noteDepthEffects() {
+    // Particle soft intersections outlive the ability object itself. Keep the
+    // depth prepass for a short tail, then let idle frames skip it entirely.
+    this._depthEffectsUntil = performance.now() + 4000;
+  }
+
   _castStagePreview() {
     const path = new CatmullRomCurve3([
       new Vector3(-1.8, .02, .85), new Vector3(-.65, .02, .18),
@@ -476,6 +515,7 @@ export class App {
     ]);
     this.caster?.setGesture('release', { element: this.abilities.selected });
     this.abilities.cast(path);
+    this._noteDepthEffects();
     this._recordCast(path.getLength());
   }
 
@@ -540,6 +580,10 @@ export class App {
    */
   selectElement(element, { announce = true } = {}) {
     if (!element) return;
+    if (!this.rite.usesElement(element)) {
+      if (announce) this.hud.showToast('That element is not offered on this line.');
+      return;
+    }
     this.abilities.select(element);
     // `HUD.setElement` used to do this. Its card loop was a no-op over an empty
     // map, but this toast was real, and cutting the method without moving the
@@ -575,9 +619,8 @@ export class App {
       report(.05 + ratio * .48, message);
     });
     const characterLoad = this.character.load(this.assets);
-    const hdrLoad = this.assets.loadHDR('/hdri/spruit_sunrise.hdr');
-    const [, hdr] = await Promise.all([characterLoad, hdrLoad]);
-    await this.environment.loadEnvironment(hdr);
+    const environmentLoad = this.environment.loadProceduralEnvironment();
+    await Promise.all([characterLoad, environmentLoad]);
     this.scene.add(this.character.root);
     this.walk = new WalkController(this.character, {
       scene: this.scene, particles: this.particles, lights: this.lights,
@@ -621,30 +664,9 @@ export class App {
 
   stop() { cancelAnimationFrame(this._raf); }
 
-  frame() {
-    const gl = this.renderer.gl;
-    gl.info.reset();
-    const raw = this.time.tick();
-    this.quality.sample(raw);
-    const dt = this.paused ? 0 : raw * settings.global.timeScale;
+  /** Advance gameplay by one bounded step. Visual rendering stays once per frame. */
+  _advanceGame(dt) {
     this.elapsed += dt;
-    frame.uTime.value = this.elapsed;
-    frame.uDelta.value = dt;
-    frame.uShaderIntensity.value = settings.global.shaderIntensity;
-    frame.uGlobalGlow.value = settings.global.glow;
-    frame.uCameraNear.value = this.camera.near;
-    frame.uCameraFar.value = this.camera.far;
-
-    this.intro.update(raw);
-    this.renderer.syncSettings();
-    const casterPosition = this.character.position;
-    this.environment.setFocus(casterPosition.x, casterPosition.z);
-    this.environment.update();
-    this.ground.update(this.elapsed);
-    this.dust.update(this.elapsed, casterPosition);
-    this.sigil.update(this.elapsed);
-    this.sigil.faceCamera(this.camera);
-    this.pathDrawer.update(raw);
     const movementInputActive = this.locomotion?.hasMovementInput() ?? false;
     this.locomotion?.update(dt, {
       locked: this.worldLoading || this.paused || this.walk?.active ||
@@ -658,25 +680,71 @@ export class App {
     // After the abilities have stepped, so what is tested is what was just
     // drawn, and before the particles are uploaded for the frame.
     this.rite.update(dt);
-    this.particles.flush();
     this.decals.update(dt);
     this.bursts.update(dt);
     this.lights.update(dt);
+  }
+
+  frame() {
+    const gl = this.renderer.gl;
+    gl.info.reset();
+    this.time.tick();
+    const wallRaw = this.time.rawDelta;
+    const wall = Math.min(wallRaw, MAX_SIMULATION_FRAME);
+    this.quality.sample(wallRaw);
+
+    // Gameplay consumes the real elapsed frame time in bounded substeps. Above
+    // 15fps this is wall-clock accurate; below the 250ms ceiling it degrades to
+    // slow motion rather than letting physics or gestures explode after a stall.
+    const simulationTarget = this.paused ? 0 : Math.min(wallRaw * settings.global.timeScale, MAX_SIMULATION_FRAME);
+    let simulation = 0;
+    while (simulation + 1e-6 < simulationTarget) {
+      const step = Math.min(SIMULATION_STEP, simulationTarget - simulation);
+      this._advanceGame(step);
+      simulation += step;
+    }
+
+    frame.uTime.value = this.elapsed;
+    frame.uDelta.value = simulation;
+    frame.uShaderIntensity.value = settings.global.shaderIntensity;
+    frame.uGlobalGlow.value = settings.global.glow;
+    frame.uCameraNear.value = this.camera.near;
+    frame.uCameraFar.value = this.camera.far;
+
+    // Intro beats, camera input, flashes and shake are interface time: they
+    // must answer in wall-clock seconds even when rendering slows down.
+    this.intro.update(wallRaw);
+    this.renderer.syncSettings();
+    const casterPosition = this.character.position;
+    this.environment.setFocus(casterPosition.x, casterPosition.z);
+    this.environment.update();
+    this.ground.update(this.elapsed);
+    this.dust.update(this.elapsed, casterPosition);
+    this.sigil.update(this.elapsed);
+    this.sigil.faceCamera(this.camera);
+    this.pathDrawer.update(wall);
+    this.particles.flush();
 
     const focus = this.abilities.focus;
     if (focus) this.rig.lookAt(focus.position, MathUtils.clamp(1 - focus.u * .4, 0, 1));
     this.rig.setAnchor(casterPosition.x, casterPosition.y, casterPosition.z);
-    this.shake.update(raw);
-    this.flash.update(raw);
-    this.rig.update(raw);
+    this.shake.update(wall);
+    this.flash.update(wall);
+    this.rig.update(wall);
     // The sun is static and the caster barely moves, so re-rendering a 4096²
     // map sixty times a second buys nothing. Refresh at 15Hz, and immediately
     // whenever something that casts a shadow has actually moved.
-    this._shadowClock += raw;
+    this._shadowClock += wall;
     if (this._shadowClock >= 1 / 15 || this.walk?.active) {
       this._shadowClock = 0;
       gl.shadowMap.needsUpdate = true;
     }
+    this.post.setDepthNeeded(
+      this.abilities.active.length > 0 ||
+      this.bursts.active.length > 0 ||
+      Boolean(this.walk?.active) ||
+      performance.now() < this._depthEffectsUntil
+    );
     this.post.sync(this.elapsed, this.flash);
     this.post.render();
     // After the composer, straight to the frame buffer: during the opening the

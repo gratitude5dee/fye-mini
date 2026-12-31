@@ -53,8 +53,8 @@ export class GhostLine {
     const target = layout?.waystones?.[0];
     if (!target) return this.hide();
 
-    const start = new Vector3(from.x, settings.trail.height, from.z);
-    const end = new Vector3(target.x, settings.trail.height, target.z);
+    const start = new Vector3(from.x, (from.y ?? 0) + settings.trail.height, from.z);
+    const end = new Vector3(target.x, (target.y ?? 0) + settings.trail.height, target.z);
     const mid = start.clone().lerp(end, 0.5);
     // Bow perpendicular to the run, by a fraction of its length.
     const dx = end.x - start.x;
@@ -62,12 +62,12 @@ export class GhostLine {
     const length = Math.hypot(dx, dz) || 1;
     mid.x += (-dz / length) * length * 0.16;
     mid.z += (dx / length) * length * 0.16;
-    mid.y = settings.trail.height;
+    mid.y = (start.y + end.y) * 0.5;
 
     this._curve = new CatmullRomCurve3([start, mid, end], false, 'catmullrom', 0.5);
     for (let i = 0; i < SAMPLES; i++) {
       this._curve.getPointAt(i / (SAMPLES - 1), this._points[i]);
-      this._points[i].y = settings.trail.height;
+      // The curve itself now carries the terrain height; do not flatten it.
     }
     this.trail.setPoints(this._points, SAMPLES);
     this.visible = true;

@@ -79,7 +79,9 @@ test('third-person controls coexist with casting, air travel, and opt-in hands',
   assert.match(app, /const movementInputActive = this\.locomotion\?\.hasMovementInput\(\)/);
   assert.match(app, /this\.pathDrawer\.active && !movementInputActive/);
   assert.match(app, /new LocomotionController/);
-  assert.match(app, /new WorldManager/);
+  assert.match(app, /new LazyWorldManager/);
+  const lazy = await source('../src/world/LazyWorldManager.js');
+  assert.match(lazy, /import\('\.\/WorldManager\.js'\)/, 'the splat runtime must stay out of first load');
   assert.match(app, /TO_ENGINE\.HOME/);
   assert.match(stage, /Hand mode/);
   assert.match(stage, /Enable hands/);
@@ -109,7 +111,8 @@ test('third-person controls coexist with casting, air travel, and opt-in hands',
   assert.match(stage, /showChooserOnReady && stageReady && worldsLoaded && !introVisible/);
   assert.match(stage, /movement-hint/);
   assert.match(stage, /world-drawer/);
-  assert.match(stage, /WORLD_PREVIEWS\.map/);
+  assert.match(stage, /WORLD_PREVIEWS\.flatMap/);
+  assert.match(stage, /world\.splat100kUrl && world\.colliderUrl/, 'unready catalog entries must not appear as dead teasers');
   assert.match(stage, /LOCAL_WORLD\n  \]/);
   assert.match(stage, /wordmark--home/);
   assert.match(stage, /TO_ENGINE\.HOME/);

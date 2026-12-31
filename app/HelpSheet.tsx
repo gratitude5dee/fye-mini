@@ -21,15 +21,15 @@ import { useDialog } from './useDialog';
 type Props = { onClose: () => void; open: boolean };
 
 const ELEMENT_ROWS: Array<[string, string, string]> = [
-  ['Fire', '1', 'Flies. The only element that crosses a hazard on its own.'],
-  ['Water', '2', 'Rides a swell just off the ground. Will not clear a hazard.'],
-  ['Stone', '3', 'Hugs the ground.'],
-  ['Wind', '4', 'Hugs the ground, and travels fastest.']
+  ['Fire', '1', 'Flies. The only element that crosses a hazard unaided.'],
+  ['Water', '2', 'Rises with a deliberate lift, but slowly.'],
+  ['Stone', '3', 'Resists lift. Answer hazards by drawing around them.'],
+  ['Wind', '4', 'Answers lift quickest, and travels fastest.']
 ];
 
 const KEY_ROWS: Array<[string, string]> = [
   ['W / A / S / D', 'Move the caster relative to the camera.'],
-  ['Shift / Space', 'Sprint / jump.'],
+  ['Shift / Space', 'Sprint / jump. Hold Shift while drawing to lift the cast.'],
   ['1 – 4', 'Choose an element. Works mid-stroke.'],
   ['Q / E', 'Cycle elements.'],
   ['M', 'Arm the ride for your next stroke.'],
@@ -49,7 +49,8 @@ const TOUCH_ROWS: Array<[string, string]> = [
   ['Run / Jump', 'Hold Run while moving to sprint. Tap Jump to leap.'],
   ['Controls', 'Header toggle that shows or hides the pad.'],
   ['Drag', 'Draw a path on the stage.'],
-  ['One-finger slide', 'Orbit. Pinch to zoom.'],
+  ['Second finger', 'While drawing, slide upward to lift the cast.'],
+  ['Two fingers', 'Outside a stroke, slide or pinch to orbit and zoom.'],
   ['Element slot', 'Tap a sigil to choose an element.'],
   ['Ride a path', 'Arms the ride for your next stroke.']
 ];
@@ -87,16 +88,16 @@ export function HelpSheet({ onClose, open }: Props) {
 
       <h3>Casting with your hands</h3>
       <p className="sheet-copy">
-        Camera required, never required. Wherever the browser has a camera to grant, everything below works;
-        where it does not, only the lift is missing — the reason hands are here at all.
+        The camera is optional. Hand mode enables natural lift and off-hand element control; pointer,
+        keyboard, and touch remain complete ways to play without it.
       </p>
       <p className="sheet-copy">The <strong>Hand mode</strong> button is always available. It explains the
         local-only camera use before the browser asks, and <strong>Not now</strong> leaves pointer casting unchanged.</p>
       <ul className="help-notes">
         <li><strong>Wake it.</strong> Hold an open palm until the ring fills. Nothing casts before that.</li>
         <li><strong>Draw.</strong> Pinch thumb to finger, move, then open.</li>
-        <li><strong>Lift.</strong> Raise your hand mid-stroke and the line leaves the ground, so any element can
-          cross a hazard. A pointer is flat by construction and cannot do this.</li>
+        <li><strong>Lift.</strong> Raise your hand mid-stroke and the line leaves the ground. Hold Shift on
+          keyboard, or slide a second finger upward on touch, for the same axis.</li>
         <li><strong>Spread</strong> your fingers to widen the cast.</li>
         <li><strong>Rest.</strong> Lower your hand. Raise it to go on.</li>
         <li>Camera frames and landmarks remain in this browser; nothing is recorded.</li>

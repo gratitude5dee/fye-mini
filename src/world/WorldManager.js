@@ -48,6 +48,23 @@ export class WorldManager {
 
   get active() { return Boolean(this.entry); }
 
+  /**
+   * Scale the dominant remote-world cost with the measured quality tier.
+   *
+   * Spark's defaults target millions of splats on desktop, which means a 500k
+   * Marble world is effectively uncapped even after the app's conservative
+   * tier disables bloom and shadows. These caps make the bottom rung real.
+   */
+  setQualityTier(tier) {
+    const quality = {
+      high: { splats: 500000, renderScale: 1 },
+      balanced: { splats: 320000, renderScale: 1.25 },
+      conservative: { splats: 160000, renderScale: 1.8 }
+    }[tier] ?? { splats: 500000, renderScale: 1 };
+    this.spark.lodSplatCount = quality.splats;
+    this.spark.lodRenderScale = quality.renderScale;
+  }
+
   _splatUrl(entry) {
     const constrained = typeof navigator !== 'undefined' &&
       ((navigator.deviceMemory ?? 8) <= 4 ||

@@ -55,12 +55,26 @@ export class Rite {
     return phase === 'present' || phase === 'draw';
   }
 
+  /** Elements the current line permits, in engine vocabulary (`wind`, not `air`). */
+  offeredElements() {
+    const elements = store.get().layout?.elements ?? [];
+    return elements.map((element) => element === 'air' ? 'wind' : element);
+  }
+
+  /** Free play is unconstrained; an active line admits only what it offered. */
+  usesElement(element) {
+    const offered = this.offeredElements();
+    if (!this.active || offered.length === 0) return true;
+    return offered.includes(element === 'air' ? 'wind' : element);
+  }
+
   /** Open a Rite. Seeded by the day unless a seed is supplied. */
   begin(seed = dailySeed(new Date()), riteIndex = 0) {
     const lines = settings.rite.lines;
     this.layouts = generateRite(seed, lines, riteIndex);
     store.beginRite(seed, lines, settings.rite.attempts);
-    this.ward.setRite(lines);
+    const origin = this.ctx.casterPosition?.() ?? { x: 0, z: 0 };
+    this.ward.setRite(lines, '#bfe8df', origin, this.ctx.groundAt);
     this.ward.showWard(store.get().ward);
     this._failedAttempts = 0;
     this._timer = 0;
@@ -92,9 +106,9 @@ export class Rite {
    * and the outer edge of every ring — which is what has to be on screen, not
    * the centres.
    */
-  static extentOf(layout) {
-    let min = 0;
-    let max = 0;
+  static extentOf(layout, origin = { x: 0 }) {
+    let min = origin.x;
+    let max = origin.x;
     for (const list of [layout.waystones, layout.hazards]) {
       for (const feature of list) {
         min = Math.min(min, feature.x - feature.radius);
@@ -104,16 +118,37 @@ export class Rite {
     return max - min;
   }
 
+  /**
+   * Move a generated, origin-relative problem into the world at the caster's
+   * feet and snap every marker to the ground actually beneath it.
+   */
+  _placeLayout(layout) {
+    const origin = this.ctx.casterPosition?.() ?? { x: 0, z: 0 };
+    const place = (feature) => {
+      const x = origin.x + feature.x;
+      const z = origin.z + feature.z;
+      return { ...feature, x, z, y: this.ctx.groundAt?.(x, z) ?? 0 };
+    };
+    return {
+      ...layout,
+      origin: { x: origin.x, z: origin.z },
+      waystones: layout.waystones.map(place),
+      hazards: layout.hazards.map(place)
+    };
+  }
+
   _present() {
     const { lineIndex } = store.get();
-    const layout = this.layouts[lineIndex];
-    if (!layout) return;
+    const generated = this.layouts[lineIndex];
+    if (!generated) return;
+    const layout = this._placeLayout(generated);
     this._failedAttempts = 0;
     // Asked for per line rather than once per Rite: most lines need far less
     // than the widest one, and framing every line for the widest would push a
     // phone's camera back for the whole session.
-    this.ctx.frameGround?.(Rite.extentOf(layout));
+    this.ctx.frameGround?.(Rite.extentOf(layout, layout.origin));
     store.presentLine(layout);
+    this.ctx.onOfferedElements?.(this.offeredElements());
     this.ward.setLayout(layout, ELEMENT_ACCENT[layout.elements[0]] ?? '#bfe8df');
     if (this._teaching) this.ghost.show(this.ctx.casterPosition?.() ?? { x: 0, z: 0 }, layout);
     else this.ghost.hide();
@@ -147,12 +182,19 @@ export class Rite {
     // cast; it simply does not get a second verdict on a line already judged.
     if (this._pending) return outcomeStrength(this._pending);
 
+    // An unoffered element is not a weaker answer; it is not an answer at all.
+    // Selection is constrained upstream, but input races and held element
+    // channels are validated here too because this is the rule's last word.
+    const invalid = (cast ?? []).some((run) => !this.usesElement(run.element));
+
     // Each failed attempt widens the accept rings a little. The player is never
     // told; being quietly helped is the only kind of help that does not sting.
     const forgiveness = settings.rite.waystoneForgiveness ** this._failedAttempts;
     // How high the line flew, at every point along it — see `liftAlong`, which
     // is where that question and its reasoning now live.
-    const outcome = resolveStroke(points, count, state.layout, Rite.liftAlong(cast, count), forgiveness);
+    const outcome = invalid
+      ? { reached: state.layout.waystones.map(() => false), clipped: -1, solved: false, invalidElement: true }
+      : resolveStroke(points, count, state.layout, Rite.liftAlong(cast, count), forgiveness);
 
     this.ward.showOutcome(outcome);
     // Resolve on a beat rather than instantly, so the cast is seen to arrive
@@ -185,6 +227,7 @@ export class Rite {
       // `wind` in the engine is `air` everywhere the player can see it, and the
       // floor table is written in the player's vocabulary.
       floor: floors[run.element === 'wind' ? 'air' : run.element] ?? 0,
+      liftResponse: settings.rite.liftResponse?.[run.element === 'wind' ? 'air' : run.element] ?? 1,
       ability: run.ability,
       from: run.from,
       to: run.to
@@ -206,7 +249,7 @@ export class Rite {
       const local = run.to > run.from
         ? Math.min(1, Math.max(0, (index - run.from) / (run.to - run.from)))
         : 0;
-      return run.floor + run.ability.lift(local);
+      return run.floor + run.ability.lift(local) * run.liftResponse;
     };
   }
 

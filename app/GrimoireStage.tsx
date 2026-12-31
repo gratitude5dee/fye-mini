@@ -241,7 +241,10 @@ export function GrimoireStage() {
   // intentionally last: it is a dependable way back, not the first place we
   // ask a new explorer to choose.
   const catalogCards = [
-    ...WORLD_PREVIEWS.map((preview) => worlds.find((world) => world.slug === preview.slug) ?? preview),
+    ...WORLD_PREVIEWS.flatMap((preview) => {
+      const ready = worlds.find((world) => world.slug === preview.slug && world.splat100kUrl && world.colliderUrl);
+      return ready ? [ready] : [];
+    }),
     LOCAL_WORLD
   ];
   const gestureGuide = GESTURE_GUIDES[element];
@@ -1035,7 +1038,7 @@ export function GrimoireStage() {
           src={INTRO_VIDEO_URL}
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           aria-hidden="true"
         />
         <img
