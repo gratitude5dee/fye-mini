@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-import { generateLayout, generateRite, dailySeed, tierFor } from '../src/game/layouts.js';
+import { generateLayout, generateRite, dailySeed, tierFor, findLayoutSolution } from '../src/game/layouts.js';
 import { resolveStroke, outcomeStrength } from '../src/game/resolveStroke.js';
 import { settings } from '../src/config/settings.js';
 import * as store from '../src/state/riteStore.js';
@@ -46,12 +46,16 @@ test('every tier produces the problem it advertises', () => {
   }
 });
 
-test('a generated layout is always solvable: no hazard swallows a waystone', () => {
+test('a generated layout is always solvable by the real resolver', () => {
   for (let tier = 0; tier < 5; tier += 1) {
     for (let seed = 0; seed < 120; seed += 1) {
-      const { waystones, hazards } = generateLayout(`s${tier}:${seed}`, tier);
-      for (const hazard of hazards) {
-        for (const stone of waystones) {
+      const layout = generateLayout(`s${tier}:${seed}`, tier);
+      const solution = findLayoutSolution(layout);
+      assert.ok(solution, `tier ${tier} seed ${seed} has no continuous hazard-free route`);
+      const outcome = resolveStroke(solution, solution.length, layout, () => 0);
+      assert.equal(outcome.solved, true, 'the constructed proof must be accepted by the shipped resolver');
+      for (const hazard of layout.hazards) {
+        for (const stone of layout.waystones) {
           const gap = Math.hypot(stone.x - hazard.x, stone.z - hazard.z);
           assert.ok(gap >= stone.radius + hazard.radius, 'a hazard sat on top of a waystone');
         }

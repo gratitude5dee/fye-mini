@@ -116,8 +116,7 @@ export class App {
       casterPosition: () => this.character?.position ?? this.stageAnchor,
       groundAt: (x, z) => {
         const point = new Vector3(x, 0, z);
-        this.worlds.groundAt(point, point);
-        return point.y;
+        return this.worlds.groundAt(point, point) ? point.y : null;
       },
       // How much ground the line in front of the player needs on screen. A
       // portrait phone sees a fraction of what a laptop does across, so this

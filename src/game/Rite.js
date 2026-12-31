@@ -74,7 +74,7 @@ export class Rite {
     this.layouts = generateRite(seed, lines, riteIndex);
     store.beginRite(seed, lines, settings.rite.attempts);
     const origin = this.ctx.casterPosition?.() ?? { x: 0, z: 0 };
-    this.ward.setRite(lines, '#bfe8df', origin, this.ctx.groundAt);
+    this.ward.setRite(lines, '#bfe8df', origin, (x, z) => this._snapToGround(x, z, origin.y ?? 0).y);
     this.ward.showWard(store.get().ward);
     this._failedAttempts = 0;
     this._timer = 0;
@@ -122,12 +122,30 @@ export class Rite {
    * Move a generated, origin-relative problem into the world at the caster's
    * feet and snap every marker to the ground actually beneath it.
    */
+  _snapToGround(x, z, fallbackY = 0) {
+    const direct = this.ctx.groundAt?.(x, z);
+    if (Number.isFinite(direct)) return { x, z, y: direct };
+    // Generated colliders have seams and imperfect edges. Search a small spiral
+    // before accepting a fallback, so a marker is moved onto real ground rather
+    // than left floating over a hole.
+    for (const radius of [0.6, 1.2, 1.8, 2.4]) {
+      for (let step = 0; step < 8; step++) {
+        const angle = (step / 8) * Math.PI * 2;
+        const nx = x + Math.cos(angle) * radius;
+        const nz = z + Math.sin(angle) * radius;
+        const y = this.ctx.groundAt?.(nx, nz);
+        if (Number.isFinite(y)) return { x: nx, z: nz, y };
+      }
+    }
+    return { x, z, y: fallbackY, ungrounded: true };
+  }
+
   _placeLayout(layout) {
-    const origin = this.ctx.casterPosition?.() ?? { x: 0, z: 0 };
+    const origin = this.ctx.casterPosition?.() ?? { x: 0, y: 0, z: 0 };
     const place = (feature) => {
       const x = origin.x + feature.x;
       const z = origin.z + feature.z;
-      return { ...feature, x, z, y: this.ctx.groundAt?.(x, z) ?? 0 };
+      return { ...feature, ...this._snapToGround(x, z, origin.y ?? 0) };
     };
     return {
       ...layout,
