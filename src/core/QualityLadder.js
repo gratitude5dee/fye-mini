@@ -41,9 +41,10 @@ export class QualityLadder {
    * @param {import('./Renderer.js').Renderer} ctx.renderer
    * @param {import('../world/Environment.js').Environment} ctx.environment
    */
-  constructor({ renderer, environment }) {
+  constructor({ renderer, environment, onTier = null }) {
     this.renderer = renderer;
     this.environment = environment;
+    this.onTier = onTier;
     this.tier = 'high';
     /** Inference passes per frame, read by `HandInput`. */
     this.cadence = 1;
@@ -151,6 +152,7 @@ export class QualityLadder {
       detail: { tier, median: Math.round(median * 10) / 10, cadence: this.cadence, announced: this.announced }
     }));
     if (tier !== 'high') this.announced = true;
+    this.onTier?.(tier);
   }
 
   /** `size` of 0 turns the sun's shadow off entirely. */

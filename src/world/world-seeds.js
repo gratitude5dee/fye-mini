@@ -7,6 +7,7 @@
 export const WORLD_PRIORS = Object.freeze([
   {
     slug: 'jade-citadel',
+    optimizedColliderPath: '/colliders/jade-citadel.glb',
     title: 'Jade Citadel',
     summary: 'A quiet mountain court of pale stone, jade roofs, and falling water.',
     imagePath: '/world-priors/jade-citadel.jpg',
@@ -14,6 +15,7 @@ export const WORLD_PRIORS = Object.freeze([
   },
   {
     slug: 'ember-basin',
+    optimizedColliderPath: '/colliders/ember-basin.glb',
     title: 'Ember Basin',
     summary: 'A basalt city held between warm lava channels and rust-red peaks.',
     imagePath: '/world-priors/ember-basin.jpg',
@@ -21,6 +23,7 @@ export const WORLD_PRIORS = Object.freeze([
   },
   {
     slug: 'emerald-bay',
+    optimizedColliderPath: null,
     title: 'Emerald Bay',
     summary: 'Mist lifts from a clear island bay and its weathered stone paths.',
     imagePath: '/world-priors/emerald-bay.jpg',
@@ -28,6 +31,7 @@ export const WORLD_PRIORS = Object.freeze([
   },
   {
     slug: 'sky-sanctuary',
+    optimizedColliderPath: '/colliders/sky-sanctuary.glb',
     title: 'Sky Sanctuary',
     summary: 'A wind-carved alpine refuge above the clouds.',
     imagePath: '/world-priors/sky-sanctuary.jpg',

@@ -118,11 +118,11 @@ class Marker {
     this.target = 0;
   }
 
-  place(x, z, radius, { fill = 0, color, colorLit, band = 0.12, pulse = 0.04 } = {}) {
+  place(x, z, radius, { fill = 0, color, colorLit, band = 0.12, pulse = 0.04, y = 0 } = {}) {
     // The quad is sized to the tested radius, which is what keeps the shader's
     // UV-to-metres mapping honest.
     this.mesh.scale.set(radius * 2, radius * 2, 1);
-    this.mesh.position.set(x, settings.trail.height * 0.5, z);
+    this.mesh.position.set(x, y + settings.trail.height * 0.5, z);
     const u = this.material.uniforms;
     u.uRadius.value = radius;
     u.uBand.value = band;
@@ -159,7 +159,7 @@ class Marker {
 class Stone {
   constructor(seed) {
     this.material = new MeshStandardMaterial({
-      color: new Color('#2a3038'),
+      color: new Color('#46515d'),
       roughness: 0.82,
       metalness: 0.05,
       emissive: new Color('#000000'),
@@ -180,8 +180,8 @@ class Stone {
    * @param {number} girth  metres across — kept well under the height, or the
    *   unit tower reads as a squat block rather than a standing stone
    */
-  place(x, z, height, girth, accent) {
-    this.mesh.position.set(x, 0, z);
+  place(x, z, height, girth, accent, y = 0) {
+    this.mesh.position.set(x, y, z);
     this.mesh.scale.set(girth, height, girth);
     // A ring of identical stones reads as a fence. A per-stone turn makes it a
     // circle of individuals, for the cost of one assignment.
@@ -213,8 +213,8 @@ class Stone {
     // stage, so anything above about 0.4 blooms into a flat white lozenge with
     // no silhouette left — the stone stops reading as a stone. This is bright
     // enough to be unmistakable across the field and still keep its edges.
-    this.material.emissive.copy(this._accent).multiplyScalar(this.lit * 0.34);
-    this.material.color.setHex(0x2a3038).lerp(this._accent, this.lit * 0.22);
+    this.material.emissive.copy(this._accent).multiplyScalar(0.025 + this.lit * 0.34);
+    this.material.color.setHex(0x46515d).lerp(this._accent, this.lit * 0.22);
   }
 
   hide() {
@@ -257,13 +257,15 @@ export class Ward {
    * the Ward a progress bar made of rock: it fills completely on a clean run,
    * and a dark stone is one specific line the player knows they fluffed.
    */
-  setRite(lineCount, accent = '#bfe8df') {
+  setRite(lineCount, accent = '#bfe8df', origin = { x: 0, z: 0 }, groundAt = null, placement = null, dimensions = null) {
     while (this.stones.length < lineCount) {
       const stone = new Stone(11 + this.stones.length * 7);
       this.group.add(stone.mesh);
       this.stones.push(stone);
     }
-    const radius = settings.rite.fieldRadius * 1.55;
+    const radius = dimensions?.radius ?? settings.rite.fieldRadius * 1.55;
+    const height = dimensions?.height ?? 2.8;
+    const girth = dimensions?.girth ?? 0.62;
     for (let i = 0; i < this.stones.length; i++) {
       if (i >= lineCount) {
         this.stones[i].hide();
@@ -273,7 +275,16 @@ export class Ward {
       // `createTowerGeometry` is a unit tower, so these are metres directly.
       // Tall and narrow: it has to stand over the caster and still let the
       // field be read past it.
-      this.stones[i].place(Math.cos(angle) * radius, Math.sin(angle) * radius, 2.8, 0.62, accent);
+      const x = origin.x + Math.cos(angle) * radius;
+      const z = origin.z + Math.sin(angle) * radius;
+      // A placement veto is authoritative: `null` means omit this stone, not
+      // fall back to the unvalidated wide-ring position the veto rejected.
+      const posed = placement ? placement(x, z, i) : { x, z, y: groundAt?.(x, z) ?? 0 };
+      if (!posed) {
+        this.stones[i].hide();
+        continue;
+      }
+      this.stones[i].place(posed.x, posed.z, height, girth, accent, posed.y ?? 0);
     }
   }
 
@@ -287,7 +298,7 @@ export class Ward {
     for (const stone of layout.waystones) {
       if (slot >= this.markers.length) break;
       this.markers[slot++].place(stone.x, stone.z, stone.radius, {
-        fill: 0, color: accent, colorLit: '#ffffff', band: 0.14, pulse: 0.05
+        fill: 0, color: accent, colorLit: '#ffffff', band: 0.14, pulse: 0.05, y: stone.y ?? 0
       });
     }
     this._waystoneCount = slot;
@@ -295,10 +306,11 @@ export class Ward {
 
     for (const hazard of layout.hazards) {
       if (slot >= this.markers.length) break;
+      const type = settings.rite.hazardTypes?.[hazard.kind];
       this.markers[slot++].place(hazard.x, hazard.z, hazard.radius, {
         // Hazards are filled and still. A region you must not enter should not
-        // pulse for attention; it should sit there being in the way.
-        fill: 1, color: '#7a4bd8', colorLit: '#ff5a4a', band: 0.2, pulse: 0
+        // pulse for attention; its colour names which element answers it.
+        fill: 1, color: type?.color ?? '#7a4bd8', colorLit: '#ff5a4a', band: 0.2, pulse: 0, y: hazard.y ?? 0
       });
     }
   }

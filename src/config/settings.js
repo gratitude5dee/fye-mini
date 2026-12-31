@@ -83,7 +83,9 @@ export const settings = {
     maxPoints: 220,
     smoothing: 0.35, // 0..1 exponential smoothing of raw samples
     curveTension: 0.5,
-    samplesPerUnit: 3.0 // resampling density of the final CatmullRom curve
+    samplesPerUnit: 3.0, // resampling density of the final CatmullRom curve
+    /** Highest raised-hand height, metres. Shared by camera, touch, and keyboard input. */
+    liftMax: 2.6
   },
 
   /* ------------------------------------------------------------------ */
@@ -257,8 +259,20 @@ export const settings = {
     waystoneForgiveness: 1.18,
     /** Visible radius of a hazard region, metres. */
     hazardRadius: 1.25,
-    /** A stroke sample above this height clears a hazard instead of clipping it. */
+    /** A stroke sample above this height clears an untyped hazard instead of clipping it. */
     hazardClearance: 1.2,
+    /**
+     * Typed hazards make the elements tactical rather than merely differently
+     * coloured. The answering element may cross low; every other element must
+     * commit lift or route around. Clearances are declared rules, not cosmetic
+     * tuning, so they live beside the rest of the untouchable rite balance.
+     */
+    hazardTypes: {
+      volatile: { answers: 'fire', clearance: 1.2, color: '#ff5a4a', label: 'volatile' },
+      warded: { answers: 'water', clearance: 1.5, color: '#3fb8c9', label: 'warded' },
+      cracked: { answers: 'earth', clearance: 1.35, color: '#c6a372', label: 'cracked' },
+      gale: { answers: 'air', clearance: 1.55, color: '#bfe8df', label: 'gale' }
+    },
     /**
      * How high each element flies, for the purpose of clearing a hazard.
      *
@@ -271,7 +285,13 @@ export const settings = {
      * Fire is the only element that crosses on its own. Everything else needs a
      * raised hand, which is the whole point of the lift axis.
      */
-    flightFloor: { fire: 1.45, water: 0, earth: 0, air: 0 },
+    flightFloor: { fire: 1.45, water: 0.25, earth: 0, air: 0.2 },
+    /**
+     * How strongly the player's raised-hand input changes each element's
+     * crossing height. Fire already flies; air answers lift immediately; water
+     * needs a deliberate rise; earth resists lift and rewards routing around.
+     */
+    liftResponse: { fire: 0.6, water: 1.25, earth: 0.25, air: 1.4 },
     /** Ring of the ritual ground the generator places on, metres. */
     fieldRadius: 7.0,
     /**

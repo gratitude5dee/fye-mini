@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-import { generateLayout, generateRite, dailySeed, tierFor } from '../src/game/layouts.js';
-import { resolveStroke, outcomeStrength } from '../src/game/resolveStroke.js';
+import { generateLayout, generateRite, dailySeed, tierFor, findLayoutSolution } from '../src/game/layouts.js';
+import { resolveStroke, outcomeStrength, hazardClearanceFor } from '../src/game/resolveStroke.js';
 import { settings } from '../src/config/settings.js';
 import * as store from '../src/state/riteStore.js';
 
@@ -46,12 +46,16 @@ test('every tier produces the problem it advertises', () => {
   }
 });
 
-test('a generated layout is always solvable: no hazard swallows a waystone', () => {
+test('a generated layout is always solvable by the real resolver', () => {
   for (let tier = 0; tier < 5; tier += 1) {
     for (let seed = 0; seed < 120; seed += 1) {
-      const { waystones, hazards } = generateLayout(`s${tier}:${seed}`, tier);
-      for (const hazard of hazards) {
-        for (const stone of waystones) {
+      const layout = generateLayout(`s${tier}:${seed}`, tier);
+      const solution = findLayoutSolution(layout);
+      assert.ok(solution, `tier ${tier} seed ${seed} has no continuous hazard-free route`);
+      const outcome = resolveStroke(solution, solution.length, layout, () => 0);
+      assert.equal(outcome.solved, true, 'the constructed proof must be accepted by the shipped resolver');
+      for (const hazard of layout.hazards) {
+        for (const stone of layout.waystones) {
           const gap = Math.hypot(stone.x - hazard.x, stone.z - hazard.z);
           assert.ok(gap >= stone.radius + hazard.radius, 'a hazard sat on top of a waystone');
         }
@@ -80,6 +84,36 @@ test('fire crosses what earth cannot — the whole reason elements differ', () =
   const flying = resolveStroke(straight, straight.length, LAYOUT, () => settings.rite.hazardClearance + 0.1);
   assert.equal(flat.solved, false, 'a ground-hugging element must be stopped by the hazard');
   assert.equal(flying.solved, true, 'an element that flies must clear it');
+});
+
+
+test('typed hazards give each element a distinct low answer and a costly wrong answer', () => {
+  const straight = line([0, -5], [0, 5]);
+  for (const [kind, type] of Object.entries(settings.rite.hazardTypes)) {
+    const layout = { ...LAYOUT, hazards: [{ x: 0, z: 0, radius: 1.25, kind }] };
+    const answer = type.answers;
+    const lowAnswer = resolveStroke(straight, straight.length, layout, () => 0, 1, () => answer);
+    assert.equal(lowAnswer.solved, true, `${answer} must answer its ${kind} hazard low`);
+
+    const wrong = answer === 'earth' ? 'fire' : 'earth';
+    const lowWrong = resolveStroke(straight, straight.length, layout, () => 0, 1, () => wrong);
+    assert.equal(lowWrong.solved, false, `${wrong} must not get ${kind}'s answer for free`);
+    assert.ok(hazardClearanceFor(layout.hazards[0], wrong) > 0, 'the wrong element needs lift or a detour');
+  }
+});
+
+test('generated typed hazards are always answerable by an offered element', () => {
+  const kindForElement = { fire: 'volatile', water: 'warded', earth: 'cracked', air: 'gale' };
+  for (let tier = 1; tier < 5; tier += 1) {
+    for (let seed = 0; seed < 120; seed += 1) {
+      const layout = generateLayout(`kind${tier}:${seed}`, tier);
+      for (const hazard of layout.hazards) {
+        assert.ok(hazard.kind, 'every generated hazard is typed');
+        assert.ok(layout.elements.some((element) => kindForElement[element] === hazard.kind),
+          `${hazard.kind} must be answerable by one of ${layout.elements.join(',')}`);
+      }
+    }
+  }
 });
 
 test('a lift only clears the hazard where it actually rose', () => {
@@ -157,21 +191,32 @@ test('whether a line clears a hazard cannot depend on the clock', async () => {
   // Bounded at its own closing brace, not at the next definition — the doc
   // comment in between explains why the live altitude is wrong, and an
   // explanation of a rule must never be mistaken for a breach of it.
-  const judgeAt = rite.indexOf('  judge(points, count, cast) {');
-  const judge = rite.slice(judgeAt, rite.indexOf('\n  }', judgeAt));
-  assert.ok(judge.includes('resolveStroke'), 'the slice must be the real method body');
+  const judgeAt = rite.indexOf('  judge(points, count, cast, metrics = {}) {');
+  const judgeEnd = rite.indexOf('  /**\n   * How high the line flies', judgeAt);
+  const judge = rite.slice(judgeAt, judgeEnd);
+  assert.ok(judgeAt > 0 && judgeEnd > judgeAt && judge.includes('resolveStroke'), 'the slice must be the real method body');
   assert.doesNotMatch(judge, /flightFloor|pathHeight/);
 });
 
-test('exactly one element crosses a hazard unaided, and a raised hand crosses with any', () => {
-  const { flightFloor, hazardClearance } = settings.rite;
+test('elements have distinct hazard answers: fire flies, water and wind lift, earth routes around', () => {
+  const { flightFloor, hazardClearance, liftResponse } = settings.rite;
   const unaided = Object.entries(flightFloor).filter(([, h]) => h >= hazardClearance).map(([e]) => e);
   assert.deepEqual(unaided, ['fire'], 'fire flies; the rest are the reason the lift axis exists');
+  assert.ok(liftResponse.air > liftResponse.water, 'wind answers lift faster than water');
+  assert.ok(liftResponse.water > liftResponse.earth, 'water rises more readily than earth');
+  assert.ok(liftResponse.earth < liftResponse.fire, 'earth is the resistant ground element');
 
-  const LIFT = 2.4; // what a fully raised hand supplies
-  for (const [element, floor] of Object.entries(flightFloor)) {
-    assert.ok(floor + LIFT >= hazardClearance, `${element} must be able to cross with a raised hand`);
+  const LIFT = settings.input.liftMax; // what a fully raised hand supplies
+  for (const element of ['water', 'air']) {
+    assert.ok(
+      flightFloor[element] + LIFT * liftResponse[element] >= hazardClearance,
+      `${element} must be able to cross with a deliberate full lift`
+    );
   }
+  assert.ok(
+    flightFloor.earth + LIFT * liftResponse.earth < hazardClearance,
+    'earth must keep its distinct answer: go around'
+  );
 });
 
 test('every layout the seed can produce fits on the screen it is drawn on', () => {
@@ -221,7 +266,7 @@ test('the Rite asks for the line in front of the player, not the worst line ther
   // Framing every viewport for the widest layout the generator can produce
   // would leave a phone pushed back far enough that the caster is fifty pixels
   // tall — in free play, where there is nothing wide to look at.
-  assert.match(rite, /this\.ctx\.frameGround\?\.\(Rite\.extentOf\(layout\)\)/);
+  assert.match(rite, /this\.ctx\.frameGround\?\.\(Rite\.extentOf\(layout, layout\.origin\)\)/);
   assert.match(rite, /this\.ctx\.frameGround\?\.\(0\)/, 'and hands the framing back when set aside');
   assert.match(rig, /requireGroundSpan\(metres\) \{/);
   // The extent must include the rings, not just the centres: a waystone framed

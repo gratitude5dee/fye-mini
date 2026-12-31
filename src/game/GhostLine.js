@@ -6,7 +6,7 @@ import { saturate } from '../utils/math.js';
 /**
  * The whole tutorial, and it has no words.
  *
- * A faint line runs from the caster to the first waystone. The player draws
+ * A faint line runs from the caster to the nearest waystone. The player draws
  * along it, it brightens where their stroke is near and dims where it is not,
  * and once they succeed it never appears again. Their second line is already
  * entirely their own.
@@ -44,17 +44,24 @@ export class GhostLine {
   }
 
   /**
-   * Lay a suggestion from `from` to the first waystone of `layout`.
+   * Lay a suggestion from `from` to the nearest waystone of `layout`.
+   * Waystones are unordered; this is the nearest legal start, not step one of
+   * a sequence.
    *
    * Bowed rather than straight: a straight line reads as a diagram, and the
    * point is to suggest a drawn gesture.
    */
   show(from, layout) {
-    const target = layout?.waystones?.[0];
+    const target = layout?.waystones?.reduce((nearest, stone) => {
+      if (!nearest) return stone;
+      const nd = (stone.x - from.x) ** 2 + (stone.z - from.z) ** 2;
+      const bd = (nearest.x - from.x) ** 2 + (nearest.z - from.z) ** 2;
+      return nd < bd ? stone : nearest;
+    }, null);
     if (!target) return this.hide();
 
-    const start = new Vector3(from.x, settings.trail.height, from.z);
-    const end = new Vector3(target.x, settings.trail.height, target.z);
+    const start = new Vector3(from.x, (from.y ?? 0) + settings.trail.height, from.z);
+    const end = new Vector3(target.x, (target.y ?? 0) + settings.trail.height, target.z);
     const mid = start.clone().lerp(end, 0.5);
     // Bow perpendicular to the run, by a fraction of its length.
     const dx = end.x - start.x;
@@ -62,12 +69,12 @@ export class GhostLine {
     const length = Math.hypot(dx, dz) || 1;
     mid.x += (-dz / length) * length * 0.16;
     mid.z += (dx / length) * length * 0.16;
-    mid.y = settings.trail.height;
+    mid.y = (start.y + end.y) * 0.5;
 
     this._curve = new CatmullRomCurve3([start, mid, end], false, 'catmullrom', 0.5);
     for (let i = 0; i < SAMPLES; i++) {
       this._curve.getPointAt(i / (SAMPLES - 1), this._points[i]);
-      this._points[i].y = settings.trail.height;
+      // The curve itself now carries the terrain height; do not flatten it.
     }
     this.trail.setPoints(this._points, SAMPLES);
     this.visible = true;

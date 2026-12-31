@@ -10,7 +10,7 @@ import { MotionDirector } from '../src/animation/MotionDirector.js';
 const text = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const asset = (path) => access(new URL(path, import.meta.url));
 
-test('the motion pack ships as a bundled asset the controller prefers, with the FBX kept as fallback', async () => {
+test('the motion pack ships as the bundled runtime caster asset', async () => {
   const [character, loader, app] = await Promise.all([
     text('../src/animation/CharacterController.js'),
     text('../src/loaders/AssetLoader.js'),
@@ -21,10 +21,13 @@ test('the motion pack ships as a bundled asset the controller prefers, with the 
   // the runtime itself never talks to fal (see no-network contract).
   await asset('../public/models/caster-motion.glb');
   assert.match(character, /\/models\/caster-motion\.glb/);
-  assert.match(character, /loadGLB\(MOTION_URL\)\.catch/);
-  assert.match(character, /Standing Idle\.fbx/); // fallback path stays
+  assert.match(character, /loadGLB\(MOTION_URL\)/);
+  assert.doesNotMatch(character, /Standing Idle\.fbx/);
+  assert.doesNotMatch(loader, /FBXLoader|loadFBX/);
   assert.match(loader, /GLTFLoader/);
   assert.match(loader, /loadGLB/);
+  await asset('../asset-sources/Standing Idle.fbx');
+  await assert.rejects(asset('../public/models/Standing Idle.fbx'));
   assert.match(app, /MotionDirector/);
   assert.match(app, /this\.motion\?\.update\(dt\)/);
 });

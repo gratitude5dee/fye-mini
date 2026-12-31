@@ -17,17 +17,14 @@ import { LAYER } from '../core/Layers.js';
 import { disposeObject } from '../utils/dispose.js';
 import { SittingPose } from './SittingPose.js';
 
-const CHARACTER_URL = '/models/Standing Idle.fbx';
 /**
- * fal.ai (Meshy auto-rig + animation library) repackage of the same mesh with
- * a full motion set — idle/walk/run/sprint/jump/runjump/fall/cast/sit — built
- * offline by `scripts/motion-pack.mjs`. Preferred when present.
+ * fal.ai (Meshy auto-rig + animation library) repackage of the character mesh
+ * with a full motion set — idle/walk/run/sprint/jump/runjump/fall/cast/sit —
+ * built offline by `scripts/motion-pack.mjs`.
  */
 const MOTION_URL = '/models/caster-motion.glb';
-/** Hand-authored albedo atlas replacing the FBX's unresolvable texture refs. */
+/** Hand-authored albedo atlas replacing the source mesh's unresolvable texture refs. */
 const CHARACTER_TEXTURE_URL = '/angtexture.png';
-/** Mixamo exports in centimetres; the GLB motion pack is authored in metres. */
-const FBX_SCALE = 0.01;
 const GLB_SCALE = 1;
 /** Rigs vary; normalise to a believable human height so the world scale holds. */
 const TARGET_HEIGHT = 1.78;
@@ -50,9 +47,7 @@ const isUpperTrack = (name) => UPPER_TRACK.test(name);
  * Loads the rigged model, normalises it for the scene and drives its animation.
  *
  * The motion-pack GLB ships the same mesh auto-rigged by Meshy onto a
- * Mixamo-convention skeleton, carrying eleven named clips. The FBX remains as
- * a fallback: it contributes only its idle clip, and travel/casting then fall
- * back on the procedural layers.
+ * Mixamo-convention skeleton, carrying eleven named clips.
  *
  * On top of the clips sits a second, procedural layer: `SittingPose` bakes a
  * cross-legged meditation pose straight onto the skeleton, and `settings.
@@ -90,13 +85,10 @@ export class CharacterController {
    * @param {import('../loaders/AssetLoader.js').AssetLoader} assets
    */
   async load(assets) {
-    // The motion pack is preferred but optional: a missing file still boots
-    // the FBX, so the stage never strands on an absent asset.
     const [glb, albedo] = await Promise.all([
-      assets.loadGLB(MOTION_URL).catch(() => null),
+      assets.loadGLB(MOTION_URL),
       assets.loadTexture(CHARACTER_TEXTURE_URL)
     ]);
-    const fbx = glb ? null : await assets.loadFBX(CHARACTER_URL);
     // The model resolves before its textures do; material prep inspects them.
     await assets.settled();
 
@@ -114,8 +106,8 @@ export class CharacterController {
     albedo.needsUpdate = true;
     this.albedo = albedo;
 
-    const model = glb?.scene ?? fbx;
-    const baseScale = glb ? GLB_SCALE : FBX_SCALE;
+    const model = glb.scene;
+    const baseScale = GLB_SCALE;
     model.scale.setScalar(baseScale);
     model.updateMatrixWorld(true);
 
@@ -146,9 +138,9 @@ export class CharacterController {
     if (this.sitting.valid) this.forwardAxis.copy(this.sitting.forward);
 
     this.mixer = new AnimationMixer(model);
-    const clips = glb?.animations ?? fbx?.animations ?? [];
+    const clips = glb.animations ?? [];
     if (clips.length === 0) {
-      console.warn(`[CharacterController] no animation clips found in ${glb ? MOTION_URL : CHARACTER_URL}`);
+      console.warn(`[CharacterController] no animation clips found in ${MOTION_URL}`);
     } else {
       clips.forEach((clip, index) => {
         const name = clip.name && clip.name !== 'mixamo.com' ? clip.name : index === 0 ? 'idle' : `clip_${index}`;
@@ -157,7 +149,7 @@ export class CharacterController {
         action.clampWhenFinished = false;
         this.actions.set(name, action);
       });
-      if (glb && this.actions.has('cast')) {
+      if (this.actions.has('cast')) {
         const castClip = this.actions.get('cast').getClip();
         const { upper } = splitClip(castClip, isUpperTrack);
         const castUpper = this.mixer.clipAction(upper);
@@ -166,7 +158,6 @@ export class CharacterController {
         this.actions.set('cast_upper', castUpper);
       }
       for (const name of ['walk', 'run', 'sprint']) {
-        if (!glb) continue;
         const action = this.actions.get(name);
         if (!action) continue;
         const { lower } = splitClip(action.getClip(), isUpperTrack);
@@ -199,8 +190,8 @@ export class CharacterController {
         if (!material) return material;
         if (converted.has(material)) return converted.get(material);
 
-        // FBX gives us Phong/Lambert; move to Standard so IBL and CSM apply.
-        // The FBX references its own textures by absolute local path, so they
+        // Move imported materials to Standard so IBL and shadows apply.
+        // Source meshes can reference textures by absolute local paths, so they
         // never resolve — the authored atlas is substituted wholesale, with a
         // white base colour so the map's tones come through untinted.
         const standard = new MeshStandardMaterial({

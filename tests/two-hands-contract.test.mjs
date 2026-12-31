@@ -158,5 +158,5 @@ test('a new stroke starts from the selected element, not the last one held', asy
   assert.match(body, /this\.input\.elementIndex = -1;/);
   // And the channels are read just before the sample lands, not pushed when
   // the source last happened to change.
-  assert.match(app, /_carryChannels\(\) \{[\s\S]*?setLift\(this\.input\.lift\)[\s\S]*?setElementIndex\(/);
+  assert.match(app, /_carryChannels\(\) \{[\s\S]*?setLift\(Math\.max\(this\.input\.lift, this\.input\.pointerLift, keyboardLift\)\)[\s\S]*?setElementIndex\(/);
 });

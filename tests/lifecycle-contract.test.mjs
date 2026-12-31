@@ -66,7 +66,7 @@ test('the hand’s rise lands where the hand actually rose', async () => {
 
 test('a line gets one verdict, and a Rite starts with none pending', async () => {
   const rite = await text('../src/game/Rite.js');
-  const judge = method(rite, 'judge(points, count, cast)');
+  const judge = method(rite, 'judge(points, count, cast, metrics = {})');
 
   // `judging` admits 'draw', which is the phase the first cast puts us in. A
   // second cast inside the 1.6s beat used to replace the outcome and reset the

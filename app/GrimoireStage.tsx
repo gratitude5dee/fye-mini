@@ -2,6 +2,7 @@
 
 import { type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { HOUSE_SEED_SPELLS } from '../src/config/house-spells';
+import { dailySeed } from '../src/game/layouts.js';
 import { TO_ENGINE, TO_UI } from '../src/state/events.js';
 import { isPersistent, read as readPreferences, write as persistPreferences } from '../src/state/preferences.js';
 import { RITUAL_WORLD, WORLD_PRIORS } from '../src/world/world-seeds.js';
@@ -44,6 +45,20 @@ type WorldCatalogEntry = {
   ritualAnchor?: { x?: number; y?: number; z?: number; radius?: number };
   kind?: 'ritual';
 };
+
+
+function readRiteRecord() {
+  const preferences = readPreferences();
+  const seed = dailySeed(new Date());
+  const records = Object.entries(preferences.rite.best ?? {})
+    .filter(([key]) => key.startsWith(`${seed}:`))
+    .map(([, value]) => value as { rating?: number; time?: number });
+  if (records.length > 0) {
+    const best = Math.max(...records.map((record) => Number(record.rating) || 0));
+    return `${records.length}/3 lines answered · best ${best}/3`;
+  }
+  return preferences.rite.solved.includes(seed) ? 'Today\'s Ward has been answered.' : null;
+}
 
 const LOCAL_WORLD = RITUAL_WORLD as WorldCatalogEntry;
 const WORLD_PREVIEWS = WORLD_PRIORS.map((world) => world as WorldCatalogEntry);
@@ -193,6 +208,7 @@ export function GrimoireStage() {
   const [dialValues, setDialValues] = useState<Record<string, number>>({});
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [rite, setRite] = useState<RiteState>(IDLE_RITE);
+  const [riteRecord, setRiteRecord] = useState<string | null>(null);
   const prevRitePhaseRef = useRef<RiteState['phase']>(rite.phase);
   const [riteVignetteVisible, setRiteVignetteVisible] = useState(false);
   const [introEndcardVisible, setIntroEndcardVisible] = useState(false);
@@ -241,7 +257,10 @@ export function GrimoireStage() {
   // intentionally last: it is a dependable way back, not the first place we
   // ask a new explorer to choose.
   const catalogCards = [
-    ...WORLD_PREVIEWS.map((preview) => worlds.find((world) => world.slug === preview.slug) ?? preview),
+    ...WORLD_PREVIEWS.flatMap((preview) => {
+      const ready = worlds.find((world) => world.slug === preview.slug && world.splat100kUrl && world.colliderUrl);
+      return ready ? [ready] : [];
+    }),
     LOCAL_WORLD
   ];
   const gestureGuide = GESTURE_GUIDES[element];
@@ -268,7 +287,7 @@ export function GrimoireStage() {
       return `${dark === 1 ? 'One stone' : `${dark} stones`} stayed dark. The Rite still ends.`;
     }
     const wants = rite.elements.map((id) => labelOf(id)).join(' or ');
-    return wants ? `Reach the stones. ${wants} answers here.` : 'Reach the stones.';
+    return wants ? `Reach every stone in any order. ${wants} answers here.` : 'Reach every stone in any order.';
   })();
   const activeDials = DIALS[element];
 
@@ -288,6 +307,7 @@ export function GrimoireStage() {
     setSelectedWorld(preferences.lastWorld ?? 'ritual-stage');
     setShowChooserOnReady(true);
     setHandsGranted(Boolean(preferences.onboarding?.handsGranted));
+    setRiteRecord(readRiteRecord());
   }, []);
 
   useEffect(() => {
@@ -314,6 +334,7 @@ export function GrimoireStage() {
   useEffect(() => {
     const enteringClose = prevRitePhaseRef.current !== 'close' && rite.phase === 'close';
     prevRitePhaseRef.current = rite.phase;
+    setRiteRecord(readRiteRecord());
     if (enteringClose && rite.ward.some(Boolean)) {
       if (riteDismissTimerRef.current !== null) window.clearTimeout(riteDismissTimerRef.current);
       setRiteVignetteVisible(true);
@@ -1017,6 +1038,7 @@ export function GrimoireStage() {
             className={`ride-button ${rite.phase !== 'free' ? 'is-armed' : ''}`}
             onClick={() => emit(TO_ENGINE.RITE, { action: rite.phase === 'free' ? 'begin' : 'aside' })}
           >{rite.phase === 'free' ? 'Begin a Rite' : 'Set the Rite aside'}</button>
+          {rite.phase === 'free' && riteRecord && <span className="rite-record">{riteRecord}</span>}
           <button className={`ride-button ${rideArmed ? 'is-armed' : ''}`} onClick={() => emit(TO_ENGINE.RIDE)} aria-pressed={rideArmed}>{rideArmed ? 'Draw air ride' : 'Ride a path'}</button>
         </section>
       </div>
@@ -1035,7 +1057,7 @@ export function GrimoireStage() {
           src={INTRO_VIDEO_URL}
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           aria-hidden="true"
         />
         <img

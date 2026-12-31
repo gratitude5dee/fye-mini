@@ -89,6 +89,7 @@ export class PostProcessing {
 
     this._clearColor = new Color();
     this.worldVisualMode = false;
+    this.depthNeeded = true;
   }
 
   /** Opaque depth for soft particles. */
@@ -174,17 +175,31 @@ export class PostProcessing {
     u.uFlashStrength.value = flash.strength;
     u.uFlashColor.value.copy(flash.color);
 
-    this.distortionPass.uniforms.uScale.value = post.enabled && !this.worldVisualMode ? 0.045 : 0;
-    this.distortionPass.enabled = post.enabled && !this.worldVisualMode;
+    const distortionScale = post.enabled && !this.worldVisualMode ? 0.045 * settings.global.distortion : 0;
+    this.distortionPass.uniforms.uScale.value = distortionScale;
+    this.distortionPass.enabled = distortionScale > 0.0001;
   }
 
   setWorldVisualMode(active) {
     this.worldVisualMode = Boolean(active);
   }
 
+  /** Depth is only worth a scene pass while an effect is consuming it. */
+  setDepthNeeded(needed) {
+    this.depthNeeded = Boolean(needed);
+  }
+
+  /** Logical render passes active this frame, including composer passes. */
+  passCount() {
+    let count = this.depthNeeded ? 1 : 0;
+    if (this.distortionPass.enabled) count++;
+    for (const pass of this.composer.passes) if (pass.enabled) count++;
+    return count;
+  }
+
   render() {
-    this._renderDepth();
-    this._renderDistortion();
+    if (this.depthNeeded) this._renderDepth();
+    if (this.distortionPass.enabled) this._renderDistortion();
     // Tone mapping is applied by OutputPass: three automatically disables the
     // in-material tone mapping while rendering into the composer's targets.
     this.composer.render();

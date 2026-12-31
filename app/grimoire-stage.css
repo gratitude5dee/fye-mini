@@ -55,6 +55,7 @@
 .cast-button:disabled { opacity: .55; cursor: wait; }.cast-button--secondary { border-color: rgb(246 241 232 / .3); color: var(--ink); background: rgb(246 241 232 / .08); box-shadow: none; }
 .ride-button { padding: 8px 12px; font-size: 9px; }
 .ride-button.is-armed { border-color: #a7e8f2; color: #06252a; background: #a7e8f2; }
+.rite-record { color: var(--muted); font: 700 8px/1 var(--font-sans); letter-spacing: .13em; text-shadow: 0 2px 10px #000; text-transform: uppercase; }
 /* The opening is a wordmark over the live stage, not a picture in front of it.
    Transparent on purpose: the black comes from the renderer's own grade, so
    what is behind this is the real scene fading up rather than a covered one. */
@@ -118,7 +119,10 @@
      window — narrow enough for the phone layout, wide-pointered enough to still
      be offered the camera. */
   .quiet-button { padding: 9px 9px; font-size: 9px; white-space: nowrap; }
-  .wordmark span { white-space: nowrap; }
+  /* The eyebrow is the first thing sacrificed on a phone: keeping it costs
+     enough width to push Workshop out of the header row. FYE itself remains
+     the home control. */
+  .wordmark span { display: none; }
   .stage-message { top: 22%; }
   .world-drawer { bottom: auto; top: 118px; left: 12px; max-width: min(196px, calc(100vw - 78px)); }.world-drawer__open { padding: 8px 10px; }.world-drawer__open strong { font-size: 17px; }.world-drawer__open small { font-size: 9px; }
   .movement-hint { bottom: 154px; width: 100%; justify-content: center; gap: 7px; font-size: 8px; }
@@ -262,7 +266,7 @@ kbd { display: inline-block; min-width: 15px; border: 1px solid rgb(246 241 232 
 
 /* The stage dock owns the bottom centre on a phone, so the button steps up out
    of its way rather than sitting on top of the ride control. */
-@media (max-width: 679px) { .help-button { right: 12px; bottom: auto; top: 76px; } }
+@media (max-width: 679px) { .help-button { right: 12px; bottom: auto; top: 88px; } }
 
 /* --- The loading screen ------------------------------------------------- */
 /* Moved here from `src/ui/styles.css`, which was deleted. It is the first thing

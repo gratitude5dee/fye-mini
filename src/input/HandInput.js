@@ -1,7 +1,7 @@
 import { Vector2 } from 'three';
 
 import { TO_UI } from '../state/events.js';
-import { ELEMENTS } from '../config/settings.js';
+import { ELEMENTS, settings } from '../config/settings.js';
 import { clampRect, snapToEdge } from './drag.js';
 
 /** Pose name to the engine's element index. `wind` is the engine's word for air. */
@@ -59,7 +59,7 @@ const ONE_EURO = { minCutoff: 1.2, beta: 0.02, dCutoff: 1.0 };
  * hand has one, and it is what lets a player take an element over a hazard that
  * only fire clears by nature.
  */
-const LIFT_MAX = 2.6;
+const LIFT_MAX = settings.input.liftMax;
 /** Below this the hand is simply resting low; above it, deliberately raised. */
 const LIFT_FLOOR = 0.42;
 /** Spread of the four fingertips, normalised by hand scale, at full open. */

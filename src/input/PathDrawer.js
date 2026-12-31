@@ -94,9 +94,15 @@ export class PathDrawer extends EventEmitter {
   /** Project a pointer position onto the ground plane. @returns {boolean} hit */
   _project(pointer, out) {
     this.raycaster.setFromCamera(pointer, this.camera);
-    // A terrain projector is optional.  Returning null deliberately means
-    // "use the local ritual plane", so the local fallback never loses casts.
-    if (this.projector && this.projector(this.raycaster.ray, out) !== null) return true;
+    // A terrain projector has three answers, not two: a hit is terrain, null
+    // is an active terrain that genuinely missed (a hole/skyward ray and the
+    // stroke is rejected), and undefined means there is no terrain active so
+    // the local ritual plane remains the intended target.
+    if (this.projector) {
+      const projected = this.projector(this.raycaster.ray, out);
+      if (projected) return true;
+      if (projected === null) return false;
+    }
     return this.raycaster.ray.intersectPlane(GROUND_PLANE, out) !== null;
   }
 
@@ -136,7 +142,10 @@ export class PathDrawer extends EventEmitter {
    * @returns {number} the id of the stroke now being drawn, or 0 if it missed
    */
   begin(pointer, strokeId = ++this.strokeId) {
-    if (!this._project(pointer, this._hit)) return 0;
+    if (!this._project(pointer, this._hit)) {
+      this.emit('reject', { reason: 'unprojectable' });
+      return 0;
+    }
     this.strokeId = strokeId;
     this.samples.length = 0;
     this._smoothed.copy(this._hit);

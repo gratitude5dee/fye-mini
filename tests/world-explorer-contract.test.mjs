@@ -34,6 +34,10 @@ test('the World Labs operator is fixed-only and keeps secrets server-side', asyn
   assert.doesNotMatch(worker, /\/api\/worlds\/generate/);
   assert.match(worker, /status = 'calibrating'/);
   assert.match(worker, /World must be calibrated before publication/);
+  assert.match(worker, /validReadiness/);
+  assert.match(worker, /world\?\.payload\?\.pass/);
+  assert.match(worker, /readiness_json/);
+  assert.match(worker, /optimizedColliderPath/, 'ready worlds must ship optimized same-origin colliders');
 });
 
 test('public catalog output exposes only ready calibrated worlds', async () => {
@@ -45,6 +49,10 @@ test('public catalog output exposes only ready calibrated worlds', async () => {
   const migration = await source('../migrations/0001_world_catalog.sql');
   for (const table of ['world_jobs', 'worlds']) assert.match(migration, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
   assert.match(migration, /calibrating/);
+  const readinessMigration = await source('../migrations/0002_world_readiness.sql');
+  assert.match(readinessMigration, /ALTER TABLE worlds ADD COLUMN readiness_json/);
+  await access(new URL('../world-readiness/latest-report.json', import.meta.url));
+  await access(new URL('../world-readiness/payload-budget.json', import.meta.url));
 });
 
 test('world rendering applies Marble alignment and disposes the prior world', async () => {
@@ -62,6 +70,7 @@ test('world rendering applies Marble alignment and disposes the prior world', as
   assert.match(manager, /safeFloor/);
   assert.match(manager, /focalAdjustment: 1\.25/);
   assert.match(renderer, /antialias: false/);
+  assert.doesNotMatch(renderer, /preserveDrawingBuffer: true/);
   assert.match(renderer, /setWorldVisualMode/);
   assert.match(post, /camera\.layers\.enable\(LAYER\.COLLIDER\)/);
   assert.match(post, /setWorldVisualMode/);
@@ -79,7 +88,9 @@ test('third-person controls coexist with casting, air travel, and opt-in hands',
   assert.match(app, /const movementInputActive = this\.locomotion\?\.hasMovementInput\(\)/);
   assert.match(app, /this\.pathDrawer\.active && !movementInputActive/);
   assert.match(app, /new LocomotionController/);
-  assert.match(app, /new WorldManager/);
+  assert.match(app, /new LazyWorldManager/);
+  const lazy = await source('../src/world/LazyWorldManager.js');
+  assert.match(lazy, /import\('\.\/WorldManager\.js'\)/, 'the splat runtime must stay out of first load');
   assert.match(app, /TO_ENGINE\.HOME/);
   assert.match(stage, /Hand mode/);
   assert.match(stage, /Enable hands/);
@@ -109,7 +120,8 @@ test('third-person controls coexist with casting, air travel, and opt-in hands',
   assert.match(stage, /showChooserOnReady && stageReady && worldsLoaded && !introVisible/);
   assert.match(stage, /movement-hint/);
   assert.match(stage, /world-drawer/);
-  assert.match(stage, /WORLD_PREVIEWS\.map/);
+  assert.match(stage, /WORLD_PREVIEWS\.flatMap/);
+  assert.match(stage, /world\.splat100kUrl && world\.colliderUrl/, 'unready catalog entries must not appear as dead teasers');
   assert.match(stage, /LOCAL_WORLD\n  \]/);
   assert.match(stage, /wordmark--home/);
   assert.match(stage, /TO_ENGINE\.HOME/);

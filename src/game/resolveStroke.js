@@ -61,7 +61,14 @@ function closestOnSegment(ax, az, bx, bz, px, pz, out) {
  *   widens it silently on a retry; the player is never told they were helped.
  * @returns {StrokeOutcome}
  */
-export function resolveStroke(points, count, layout, liftAt = () => 0, forgiveness = 1) {
+export function hazardClearanceFor(hazard, element) {
+  const type = settings.rite.hazardTypes?.[hazard?.kind];
+  if (!type) return settings.rite.hazardClearance;
+  const publicElement = element === 'wind' ? 'air' : element;
+  return publicElement === type.answers ? 0 : type.clearance;
+}
+
+export function resolveStroke(points, count, layout, liftAt = () => 0, forgiveness = 1, elementAt = () => null) {
   const waystones = layout?.waystones ?? [];
   const hazards = layout?.hazards ?? [];
   const reached = new Array(waystones.length).fill(false);
@@ -69,7 +76,6 @@ export function resolveStroke(points, count, layout, liftAt = () => 0, forgivene
 
   if (count < 2) return { reached, clipped, solved: false };
 
-  const clearance = settings.rite.hazardClearance;
   const span = count - 1;
 
   for (let i = 0; i < span; i++) {
@@ -97,9 +103,10 @@ export function resolveStroke(points, count, layout, liftAt = () => 0, forgivene
     // raised window is off by half a segment. That half-segment is exactly
     // where the player is aiming.
     const lift = liftAt((i + 0.5) / span);
-    if (lift >= clearance) continue;
+    const element = elementAt((i + 0.5) / span);
     for (let h = 0; h < hazards.length; h++) {
       const hazard = hazards[h];
+      if (lift >= hazardClearanceFor(hazard, element)) continue;
       closestOnSegment(a.x, a.z, b.x, b.z, hazard.x, hazard.z, _closest);
       const dx = hazard.x - _closest.x;
       const dz = hazard.z - _closest.z;
