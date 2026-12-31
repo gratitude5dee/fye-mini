@@ -277,7 +277,9 @@ export class Ward {
       // field be read past it.
       const x = origin.x + Math.cos(angle) * radius;
       const z = origin.z + Math.sin(angle) * radius;
-      const posed = placement?.(x, z, i) ?? { x, z, y: groundAt?.(x, z) ?? 0 };
+      // A placement veto is authoritative: `null` means omit this stone, not
+      // fall back to the unvalidated wide-ring position the veto rejected.
+      const posed = placement ? placement(x, z, i) : { x, z, y: groundAt?.(x, z) ?? 0 };
       if (!posed) {
         this.stones[i].hide();
         continue;
